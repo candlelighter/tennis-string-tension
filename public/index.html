@@ -2,9 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1715">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>StringPulse — Acoustic Tennis String Tension Meter &amp; Database</title>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <header class="app-header">
@@ -34,6 +39,11 @@
       </nav>
 
       <div class="header-controls">
+        <button type="button" class="cloud-pill" id="btn-open-cloud" aria-label="Google Drive sync settings">
+          <span class="cloud-dot" id="cloud-dot" aria-hidden="true"></span>
+          <span id="cloud-pill-label">Google Drive</span>
+        </button>
+
         <fieldset class="unit-toggle">
           <legend class="visually-hidden">Tension unit</legend>
           <input type="radio" id="unit-lbs" name="unit" value="lbs" checked class="visually-hidden">
@@ -242,7 +252,7 @@
           <p class="page-lead">Monitor tension loss across court sessions and know exactly when to restring.</p>
         </div>
         <div class="head-actions">
-          <a id="btn-export-csv" href="/api/measurements/export.csv" class="btn btn-secondary" download>Export CSV</a>
+          <button type="button" id="btn-export-csv" class="btn btn-secondary">Export CSV</button>
         </div>
       </div>
 
@@ -641,6 +651,104 @@
     </form>
   </dialog>
 
+  <!-- Google Drive Cloud Sync Dialog -->
+  <dialog id="cloud-dialog" class="modal-dialog" closedby="any" aria-labelledby="cloud-dialog-title">
+    <div class="dialog-header">
+      <h1 id="cloud-dialog-title">Google Drive Sync &amp; Backup</h1>
+      <button type="button" class="icon-close" data-close-dialog="cloud-dialog" aria-label="Close dialog">&times;</button>
+    </div>
+
+    <p class="dialog-lead">Sign in with your Google account to save rackets, strings, and measurement history inside your own Google Drive <code>tennis_string_tension</code> folder—or point to an existing saved folder from another device.</p>
+
+    <div class="cloud-status-box" id="cloud-status-box">
+      <div class="summary-row">
+        <span>Active Storage</span>
+        <strong id="cloud-mode-label">Browser Storage</strong>
+      </div>
+      <div class="summary-row">
+        <span>Google Account</span>
+        <strong id="cloud-user-label">Not signed in</strong>
+      </div>
+      <div class="summary-row">
+        <span>Drive Folder</span>
+        <strong id="cloud-folder-label">tennis_string_tension</strong>
+      </div>
+      <div class="summary-row">
+        <span>Last Synced</span>
+        <strong id="cloud-synced-label">—</strong>
+      </div>
+      <div id="cloud-folder-link-row" class="cloud-folder-link-row" hidden>
+        <a id="cloud-folder-link" href="#" target="_blank" rel="noopener noreferrer">Open folder in Google Drive ↗</a>
+      </div>
+    </div>
+
+    <p id="cloud-error" class="form-error" role="alert" hidden></p>
+
+    <!-- Signed-out panel -->
+    <div id="cloud-signed-out-section">
+      <div class="field">
+        <label for="cloud-folder-name-init">Google Drive Folder Name</label>
+        <input type="text" id="cloud-folder-name-init" name="folder_name" value="tennis_string_tension" maxlength="80" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="cloud-folder-hint">
+        <span id="cloud-folder-hint" class="hint">Creates or opens this folder in your Google Drive with <code>rackets.json</code>, <code>strings.json</code>, and <code>measurements.json</code>.</span>
+      </div>
+
+      <details id="cloud-client-id-details" class="cloud-setup-details">
+        <summary>Google OAuth Client ID Setup</summary>
+        <div class="field" style="margin-block-start: 0.75rem;">
+          <label for="cloud-client-id">Google Web OAuth Client ID</label>
+          <input type="text" id="cloud-client-id" name="client_id" placeholder="1234567890-abcdef.apps.googleusercontent.com" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="cloud-client-hint">
+          <span id="cloud-client-hint" class="hint">Create a free Web OAuth Client ID in Google Cloud Console with the Google Drive API enabled and add this site's origin to Authorized JavaScript Origins. Stored locally in your browser (or set in <code>public/js/config.js</code>).</span>
+        </div>
+      </details>
+
+      <div class="cloud-action-row">
+        <button type="button" class="btn btn-primary btn-block" id="btn-google-signin" autofocus>Sign in with Google &amp; Sync</button>
+      </div>
+    </div>
+
+    <!-- Signed-in panel -->
+    <div id="cloud-signed-in-section" hidden>
+      <div class="cloud-action-row">
+        <button type="button" class="btn btn-primary" id="btn-cloud-push">Save to Drive Now</button>
+        <button type="button" class="btn btn-secondary" id="btn-cloud-pull">Reload from Drive</button>
+        <button type="button" class="btn btn-secondary" id="btn-google-signout">Sign Out</button>
+      </div>
+
+      <fieldset class="dialog-fieldset" style="margin-block-start: 1rem;">
+        <legend>Point to Saved Data Folder</legend>
+
+        <div class="field">
+          <label for="cloud-folders-select">Your Accessible Drive Folders</label>
+          <div class="inline-action-row">
+            <select id="cloud-folders-select" name="drive_folder_select"></select>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-folders">Refresh</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-use-selected-folder">Load Folder</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cloud-folder-url">Or Paste Google Drive Folder URL / ID</label>
+          <div class="inline-action-row">
+            <input type="text" id="cloud-folder-url" name="folder_url" placeholder="https://drive.google.com/drive/folders/..." autocorrect="off" autocapitalize="none" spellcheck="false">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-point-folder">Point Here</button>
+          </div>
+        </div>
+      </fieldset>
+    </div>
+
+    <!-- Portable JSON Backup/Restore (works anytime without login) -->
+    <fieldset class="dialog-fieldset" style="margin-block-start: 1rem;">
+      <legend>Portable JSON Backup (All Rackets, Strings &amp; Measurements)</legend>
+      <div class="cloud-action-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">Download JSON Backup</button>
+        <label class="btn btn-secondary btn-sm file-btn" for="json-import-input">
+          Import JSON Backup
+          <input type="file" id="json-import-input" accept="application/json,.json" class="visually-hidden">
+        </label>
+      </div>
+    </fieldset>
+  </dialog>
+
   <!-- Confirm Delete Dialog -->
   <dialog id="confirm-dialog" class="modal-dialog modal-dialog-sm" closedby="closerequest" aria-labelledby="confirm-dialog-title">
     <h1 id="confirm-dialog-title">Confirm deletion</h1>
@@ -651,6 +759,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="/js/app.js"></script>
+  <script type="module" src="./js/app.js"></script>
 </body>
 </html>

@@ -460,12 +460,6 @@ function renderHistoryView() {
     ? state.measurements
     : state.measurements.filter((m) => m.racket_id === Number(state.historyRacketId));
 
-  // Export link
-  const exportUrl = state.historyRacketId === 'all'
-    ? '/api/measurements/export.csv'
-    : `/api/measurements/export.csv?racket_id=${encodeURIComponent(state.historyRacketId)}`;
-  $('#btn-export-csv').setAttribute('href', exportUrl);
-
   // KPIs
   const selectedRacket = state.historyRacketId !== 'all'
     ? state.rackets.find((r) => r.id === Number(state.historyRacketId))
@@ -1390,6 +1384,262 @@ function wireEvents() {
   window.addEventListener('resize', () => {
     if (state.view === 'measure') renderSpectrum();
   });
+
+  // Client/server CSV export
+  $('#btn-export-csv').addEventListener('click', async () => {
+    try {
+      const csv = await api.exportMeasurementsCsv(state.historyRacketId);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'tennis-tension-measurements.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showToast(err.message || 'CSV export failed.', true);
+    }
+  });
+
+  // Google Drive Cloud Sync & Backup dialog
+  wireCloudSyncEvents();
+}
+
+// ==================== GOOGLE DRIVE CLOUD SYNC UI ====================
+function renderCloudStatus() {
+  const status = api.getCloudStatus();
+  const pill = $('#btn-open-cloud');
+  const label = $('#cloud-pill-label');
+
+  pill.classList.remove('is-connected', 'is-syncing', 'is-error');
+  if (status.syncState.status === 'syncing') {
+    pill.classList.add('is-syncing');
+    label.textContent = 'Syncing…';
+  } else if (status.syncState.status === 'error') {
+    pill.classList.add('is-error');
+    label.textContent = 'Drive Error';
+  } else if (status.signedIn && status.mode === 'gdrive') {
+    pill.classList.add('is-connected');
+    label.textContent = `Drive: ${status.folder.name}`;
+  } else if (status.mode === 'server') {
+    label.textContent = 'SQLite · Drive Sync';
+  } else {
+    label.textContent = 'Google Drive';
+  }
+
+  const modeLabels = {
+    server: 'Local SQLite Server (data/tension.db)',
+    browser: 'Browser Local Storage',
+    gdrive: 'Google Drive (Auto-Sync Enabled)',
+  };
+  $('#cloud-mode-label').textContent = modeLabels[status.mode] || status.mode;
+  $('#cloud-user-label').textContent = status.signedIn && status.user
+    ? `${status.user.name}${status.user.email && status.user.email !== status.user.name ? ` (${status.user.email})` : ''}`
+    : 'Not signed in';
+  $('#cloud-folder-label').textContent = status.folder.name || 'tennis_string_tension';
+  $('#cloud-synced-label').textContent = status.folder.lastSyncedAt ? formatDateTime(status.folder.lastSyncedAt) : '—';
+
+  const linkRow = $('#cloud-folder-link-row');
+  if (status.signedIn && status.folder.url) {
+    $('#cloud-folder-link').setAttribute('href', status.folder.url);
+    linkRow.hidden = false;
+  } else {
+    linkRow.hidden = true;
+  }
+
+  $('#cloud-signed-out-section').hidden = status.signedIn;
+  $('#cloud-signed-in-section').hidden = !status.signedIn;
+}
+
+async function populateDriveFoldersList() {
+  const sel = $('#cloud-folders-select');
+  sel.innerHTML = '<option value="">Loading folders…</option>';
+  try {
+    const folders = await api.drive.listAccessibleFolders();
+    const activeId = api.drive.getFolderInfo().id;
+    if (folders.length === 0) {
+      sel.innerHTML = '<option value="">No accessible Drive folders found</option>';
+      return;
+    }
+    sel.innerHTML = folders.map((f) => {
+      const selected = f.id === activeId ? ' selected' : '';
+      const mod = f.modifiedTime ? ` (${formatShortDate(f.modifiedTime)})` : '';
+      return `<option value="${escapeHtml(f.id)}"${selected}>${escapeHtml(f.name)}${escapeHtml(mod)}</option>`;
+    }).join('');
+  } catch (err) {
+    sel.innerHTML = `<option value="">${escapeHtml(err.message)}</option>`;
+  }
+}
+
+function wireCloudSyncEvents() {
+  api.onSyncChange(() => renderCloudStatus());
+
+  $('#btn-open-cloud').addEventListener('click', async () => {
+    $('#cloud-error').hidden = true;
+    const status = api.getCloudStatus();
+    $('#cloud-client-id').value = status.clientId || '';
+    $('#cloud-folder-name-init').value = status.folder.name || 'tennis_string_tension';
+    $('#cloud-client-id-details').open = !status.clientId;
+    renderCloudStatus();
+    $('#cloud-dialog').showModal();
+    if (status.signedIn) {
+      await populateDriveFoldersList();
+    }
+  });
+
+  $('#btn-google-signin').addEventListener('click', async () => {
+    const errEl = $('#cloud-error');
+    errEl.hidden = true;
+    const btn = $('#btn-google-signin');
+    const clientId = $('#cloud-client-id').value.trim();
+    const folderName = $('#cloud-folder-name-init').value.trim() || 'tennis_string_tension';
+    btn.disabled = true;
+    try {
+      const res = await api.connectGoogleDrive({ clientId, folderName });
+      await refreshAllData();
+      renderCloudStatus();
+      await populateDriveFoldersList();
+      showToast(
+        res.action === 'loaded'
+          ? `Signed in and loaded saved data from Google Drive "${res.folder.name}".`
+          : `Signed in and saved database to Google Drive "${res.folder.name}".`
+      );
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+      if (!api.drive.getClientId()) {
+        $('#cloud-client-id-details').open = true;
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#btn-cloud-push').addEventListener('click', async () => {
+    const errEl = $('#cloud-error');
+    errEl.hidden = true;
+    try {
+      await api.pushToGoogleDrive();
+      renderCloudStatus();
+      showToast('Saved rackets, strings, and measurements to Google Drive.');
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+    }
+  });
+
+  $('#btn-cloud-pull').addEventListener('click', async () => {
+    const errEl = $('#cloud-error');
+    errEl.hidden = true;
+    try {
+      await api.pullFromGoogleDrive();
+      await refreshAllData();
+      renderCloudStatus();
+      showToast('Reloaded data from Google Drive.');
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+    }
+  });
+
+  $('#btn-google-signout').addEventListener('click', async () => {
+    api.disconnectGoogleDrive();
+    await refreshAllData();
+    renderCloudStatus();
+    showToast('Signed out of Google Drive.');
+  });
+
+  $('#btn-refresh-folders').addEventListener('click', () => populateDriveFoldersList());
+
+  $('#btn-use-selected-folder').addEventListener('click', async () => {
+    const errEl = $('#cloud-error');
+    errEl.hidden = true;
+    const folderId = $('#cloud-folders-select').value;
+    if (!folderId) {
+      errEl.textContent = 'Select a folder first.';
+      errEl.hidden = false;
+      return;
+    }
+    try {
+      const res = await api.pointGoogleDriveFolder(folderId);
+      await refreshAllData();
+      renderCloudStatus();
+      showToast(
+        res.action === 'loaded'
+          ? `Switched to "${res.folder.name}" and loaded saved data.`
+          : `Switched to "${res.folder.name}" and initialized files.`
+      );
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+    }
+  });
+
+  $('#btn-point-folder').addEventListener('click', async () => {
+    const errEl = $('#cloud-error');
+    errEl.hidden = true;
+    const inputVal = $('#cloud-folder-url').value.trim();
+    if (!inputVal) {
+      errEl.textContent = 'Paste a Google Drive folder URL or folder ID.';
+      errEl.hidden = false;
+      return;
+    }
+    try {
+      const res = await api.pointGoogleDriveFolder(inputVal);
+      $('#cloud-folder-url').value = '';
+      await refreshAllData();
+      renderCloudStatus();
+      await populateDriveFoldersList();
+      showToast(
+        res.action === 'loaded'
+          ? `Pointed to "${res.folder.name}" and loaded saved data.`
+          : `Pointed to "${res.folder.name}" and saved current data.`
+      );
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+    }
+  });
+
+  // Portable JSON Backup & Import
+  $('#btn-export-json').addEventListener('click', async () => {
+    try {
+      const snapshot = await api.getCurrentSnapshot();
+      const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tennis_string_tension_backup_${todayIsoDate()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Downloaded full JSON backup.');
+    } catch (err) {
+      showToast(err.message || 'JSON backup failed.', true);
+    }
+  });
+
+  $('#json-import-input').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const errEl = $('#cloud-error');
+    errEl.hidden = true;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      await api.importLocalSnapshot(parsed);
+      await refreshAllData();
+      renderCloudStatus();
+      showToast(`Imported ${parsed.rackets?.length || 0} rackets, ${parsed.strings?.length || 0} strings, ${parsed.measurements?.length || 0} measurements.`);
+    } catch (err) {
+      errEl.textContent = err.message || 'Invalid JSON backup file.';
+      errEl.hidden = false;
+    }
+  });
 }
 
 // ==================== BOOTSTRAP ====================
@@ -1397,10 +1647,12 @@ async function init() {
   wireEvents();
   meter.setSensitivity(Number($('#mic-sensitivity').value) / 100);
   try {
+    await api.init();
+    renderCloudStatus();
     await refreshAllData();
     renderSpectrum();
   } catch (err) {
-    showToast(`Failed to connect to database API: ${err.message}`, true);
+    showToast(`Failed to initialize database: ${err.message}`, true);
   }
 }
 

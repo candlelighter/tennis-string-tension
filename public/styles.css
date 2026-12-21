@@ -160,6 +160,67 @@ body {
   color: var(--court);
 }
 
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.cloud-pill {
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.cloud-pill:hover {
+  background: var(--surface-muted);
+  border-color: var(--court);
+}
+
+.cloud-pill.is-connected {
+  background: var(--court-soft);
+  border-color: var(--court);
+  color: var(--court);
+}
+
+.cloud-pill.is-error {
+  background: var(--clay-soft);
+  border-color: var(--clay);
+  color: var(--clay-ink);
+}
+
+.cloud-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  display: inline-block;
+}
+
+.cloud-pill.is-connected .cloud-dot {
+  background: #10b981;
+}
+
+.cloud-pill.is-syncing .cloud-dot {
+  background: #f59e0b;
+  animation: pulse 1s infinite;
+}
+
+.cloud-pill.is-error .cloud-dot {
+  background: var(--danger);
+}
+
 .unit-toggle {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -1371,6 +1432,64 @@ dialog::backdrop {
   gap: 0.65rem;
 }
 
+.cloud-status-box {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1rem;
+  margin-block-end: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.cloud-folder-link-row {
+  margin-block-start: 0.35rem;
+  padding-block-start: 0.45rem;
+  border-block-start: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.cloud-folder-link-row a {
+  color: var(--court);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cloud-folder-link-row a:hover {
+  text-decoration: underline;
+}
+
+.cloud-setup-details {
+  margin-block-end: 1rem;
+  font-size: 0.88rem;
+}
+
+.cloud-setup-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--court);
+  padding-block: 0.25rem;
+}
+
+.cloud-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.inline-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.inline-action-row select,
+.inline-action-row input {
+  flex: 1 1 200px;
+}
+
 /* ==================== TOASTS ==================== */
 .toast-region {
   position: fixed;
@@ -1440,10 +1559,33 @@ dialog::backdrop {
 
 @media (max-width: 640px) {
   .header-inner {
-    padding-inline: 0.85rem;
+    padding-inline: 0.75rem;
+    gap: 0.55rem;
+  }
+  .main-nav {
+    width: 100%;
+    order: 3;
+  }
+  .nav-tabs {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    justify-content: space-between;
+  }
+  .nav-tab {
+    flex: 1 0 auto;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.86rem;
+    justify-content: center;
+  }
+  .brand-sub {
+    display: none;
   }
   .app-main {
     padding-inline: 0.85rem;
+  }
+  #spectrum-canvas {
+    height: 170px;
   }
   .field-row-2,
   .field-row-3 {

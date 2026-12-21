@@ -233,6 +233,7 @@ export class StringAcousticMeter {
     this.audioCtx = null;
     this.stream = null;
     this.analyser = null;
+    this.wakeLock = null;
     this.rafId = null;
     this.running = false;
 
@@ -257,28 +258,55 @@ export class StringAcousticMeter {
   async start() {
     if (this.running) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('Microphone access requires a modern browser over localhost or HTTPS.');
+      throw new Error('Microphone access requires a modern browser over HTTPS (or localhost).');
     }
 
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-          channelCount: 1,
-        },
-      });
-
+      // Create & resume AudioContext synchronously inside user tap gesture (required on iOS Safari)
       const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) {
+        throw new Error('Web Audio API is not supported in this browser.');
+      }
       this.audioCtx = new Ctx();
+      if (this.audioCtx.state === 'suspended') {
+        this.audioCtx.resume().catch(() => {});
+      }
+
+      // Prefer raw unprocessed audio; gracefully fall back if a mobile mic rejects specific constraints
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
+        });
+      } catch (constraintErr) {
+        if (constraintErr?.name === 'OverconstrainedError' || constraintErr?.name === 'TypeError') {
+          this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } else {
+          throw constraintErr;
+        }
+      }
+
       if (this.audioCtx.state === 'suspended') {
         await this.audioCtx.resume();
       }
 
+      // Keep phone screen awake while listening for stringbed taps
+      if (navigator.wakeLock?.request) {
+        navigator.wakeLock.request('screen').then((lock) => {
+          this.wakeLock = lock;
+        }).catch(() => {});
+      }
+
       const source = this.audioCtx.createMediaStreamSource(this.stream);
       this.analyser = this.audioCtx.createAnalyser();
-      this.analyser.fftSize = 16384;
+      try {
+        this.analyser.fftSize = 16384;
+      } catch {
+        this.analyser.fftSize = 8192;
+      }
       this.analyser.smoothingTimeConstant = 0.15;
       source.connect(this.analyser);
 
@@ -310,6 +338,10 @@ export class StringAcousticMeter {
     if (this.stream) {
       for (const track of this.stream.getTracks()) track.stop();
       this.stream = null;
+    }
+    if (this.wakeLock) {
+      this.wakeLock.release().catch(() => {});
+      this.wakeLock = null;
     }
     if (this.audioCtx) {
       this.audioCtx.close().catch(() => {});

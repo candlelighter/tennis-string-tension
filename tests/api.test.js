@@ -181,6 +181,9 @@ test('serves HTML, CSS, and all ES module frontend assets including shared physi
       ['/js/audio.js', 'application/javascript'],
       ['/js/chart.js', 'application/javascript'],
       ['/js/physics.js', 'application/javascript'],
+      ['/js/config.js', 'application/javascript'],
+      ['/js/store.js', 'application/javascript'],
+      ['/js/gdrive.js', 'application/javascript'],
     ];
     for (const [assetPath, expectedType] of paths) {
       const res = await fetch(`${env.baseUrl}${assetPath}`);

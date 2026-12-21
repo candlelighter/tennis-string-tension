@@ -8,7 +8,6 @@ import { calculateCalibrationFactor } from './physics.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
-const PHYSICS_FILE = path.resolve(__dirname, 'physics.js');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -285,11 +284,6 @@ export function createAppServer(db) {
         }
 
         return sendJson(res, 404, { error: 'API endpoint not found' });
-      }
-
-      // ---------- Shared physics module ----------
-      if (pathname === '/js/physics.js' && method === 'GET') {
-        return serveStaticFile(res, PHYSICS_FILE);
       }
 
       // ---------- Static Frontend Assets ----------
