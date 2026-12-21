@@ -448,6 +448,7 @@ export function drawSpectrumCanvas(canvas, {
   maxHz = 900,
   detectedHz = null,
   expectedHz = null,
+  idleHint = 'Start microphone, upload an audio clip, or simulate a tap to view spectrum',
 }) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -574,7 +575,7 @@ export function drawSpectrumCanvas(canvas, {
     ctx.fillStyle = 'rgba(218, 232, 226, 0.45)';
     ctx.textAlign = 'center';
     ctx.font = '13px system-ui, -apple-system, sans-serif';
-    ctx.fillText('Start microphone, upload an audio clip, or simulate a tap to view spectrum', padLeft + plotW / 2, padTop + plotH / 2);
+    ctx.fillText(idleHint, padLeft + plotW / 2, padTop + plotH / 2);
   }
 
   // Detected peak marker

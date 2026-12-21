@@ -1,6 +1,13 @@
 import { api } from './api.js';
 import { DEFAULT_GOOGLE_CLIENT_ID } from './config.js';
 import {
+  t,
+  translateMaterial,
+  setLanguage,
+  getLanguage,
+  applyDomTranslations,
+} from './i18n.js';
+import {
   MATERIAL_DENSITIES,
   calculateLinearDensity,
   calculateTensionFromFrequency,
@@ -114,10 +121,10 @@ function aggregateTaps(taps) {
 }
 
 function getRetentionBadge(retention) {
-  if (retention == null) return { label: 'New', cls: 'chip' };
-  if (retention >= 92) return { label: `${retention}% · Fresh`, cls: 'chip badge-good' };
-  if (retention >= 85) return { label: `${retention}% · Optimal`, cls: 'chip badge-warn' };
-  return { label: `${retention}% · Restring Soon`, cls: 'chip badge-alert' };
+  if (retention == null) return { label: t('badgeNew'), cls: 'chip' };
+  if (retention >= 92) return { label: t('badgeFresh', { pct: retention }), cls: 'chip badge-good' };
+  if (retention >= 85) return { label: t('badgeOptimal', { pct: retention }), cls: 'chip badge-warn' };
+  return { label: t('badgeRestringSoon', { pct: retention }), cls: 'chip badge-alert' };
 }
 
 function getSelectedRacket() {
@@ -142,9 +149,9 @@ const meter = new StringAcousticMeter({
     $('#mic-level-db').textContent = `${Math.max(-90, frame.levelDb).toFixed(0)} dB`;
 
     if (frame.isCapturing) {
-      $('#mic-status-text').textContent = 'Analyzing stringbed resonance…';
+      $('#mic-status-text').textContent = t('micAnalyzing');
     } else if (state.micRunning) {
-      $('#mic-status-text').textContent = 'Listening — tap center of stringbed with a pen or grip';
+      $('#mic-status-text').textContent = t('micListening');
     }
 
     renderSpectrum();
@@ -160,17 +167,17 @@ const meter = new StringAcousticMeter({
       snrDb: tap.snrDb,
       source: tap.source,
     });
-    showToast(`Tap captured: ${tap.frequencyHz.toFixed(1)} Hz (SNR ${tap.snrDb.toFixed(0)} dB)`);
+    showToast(`${tap.frequencyHz.toFixed(1)} Hz (SNR ${tap.snrDb.toFixed(0)} dB)`);
   },
   onStateChange({ running, sampleRate }) {
     state.micRunning = running;
     const btn = $('#btn-toggle-mic');
     btn.classList.toggle('is-recording', running);
-    $('#btn-toggle-mic-label').textContent = running ? 'Stop Microphone' : 'Start Microphone';
+    $('#btn-toggle-mic-label').textContent = running ? t('btnStopMic') : t('btnStartMic');
     if (running) {
-      $('#mic-status-text').textContent = `Mic active (${Math.round(sampleRate / 1000)} kHz) — tap stringbed`;
+      $('#mic-status-text').textContent = t('micActive', { khz: Math.round(sampleRate / 1000) });
     } else {
-      $('#mic-status-text').textContent = 'Microphone idle — ready to listen';
+      $('#mic-status-text').textContent = t('micIdle');
       $('#mic-level-fill').style.width = '0%';
       $('#mic-level-db').textContent = '— dB';
     }
@@ -318,7 +325,7 @@ function renderSpecStrip() {
   const strip = $('#measure-spec-strip');
   const ctx = getActivePhysicsContext();
   if (!ctx) {
-    strip.innerHTML = '<span class="spec-pill">Add a racket and string to begin acoustic measurement.</span>';
+    strip.innerHTML = `<span class="spec-pill">${escapeHtml(t('specEmpty'))}</span>`;
     return;
   }
   const { racket, mainStr, crossStr } = ctx;
@@ -326,12 +333,12 @@ function renderSpecStrip() {
   const expectedHz = getExpectedHzForCurrentSetup();
 
   strip.innerHTML = `
-    <span class="spec-pill">Head: <strong>${racket.head_size_sqin} in²</strong></span>
-    <span class="spec-pill">Pattern: <strong>${racket.mains_count}×${racket.crosses_count}</strong></span>
-    <span class="spec-pill">Linear Mass: <strong>${mainStr.linear_density_g_m.toFixed(3)} g/m${isHybrid ? ` / ${crossStr.linear_density_g_m.toFixed(3)} g/m` : ''}</strong></span>
-    <span class="spec-pill">Calib: <strong>${racket.calibration_factor.toFixed(2)}×</strong></span>
-    ${racket.target_tension_lbs ? `<span class="spec-pill">Pull Target: <strong>${formatTension(racket.target_tension_lbs, null)}</strong></span>` : ''}
-    ${expectedHz ? `<span class="spec-pill">Expected Freq: <strong>~${expectedHz.toFixed(0)} Hz</strong></span>` : ''}
+    <span class="spec-pill">${escapeHtml(t('specHead'))}: <strong>${racket.head_size_sqin} in²</strong></span>
+    <span class="spec-pill">${escapeHtml(t('specPattern'))}: <strong>${racket.mains_count}×${racket.crosses_count}</strong></span>
+    <span class="spec-pill">${escapeHtml(t('specLinearMass'))}: <strong>${mainStr.linear_density_g_m.toFixed(3)} g/m${isHybrid ? ` / ${crossStr.linear_density_g_m.toFixed(3)} g/m` : ''}</strong></span>
+    <span class="spec-pill">${escapeHtml(t('specCalib'))}: <strong>${racket.calibration_factor.toFixed(2)}×</strong></span>
+    ${racket.target_tension_lbs ? `<span class="spec-pill">${escapeHtml(t('specPullTarget'))}: <strong>${formatTension(racket.target_tension_lbs, null)}</strong></span>` : ''}
+    ${expectedHz ? `<span class="spec-pill">${escapeHtml(t('specExpectedFreq'))}: <strong>~${expectedHz.toFixed(0)} Hz</strong></span>` : ''}
   `;
 }
 
@@ -353,6 +360,7 @@ function renderSpectrum() {
     maxHz: state.bandMaxHz,
     detectedHz: agg?.frequencyHz || null,
     expectedHz,
+    idleHint: t('spectrumIdleHint'),
   });
 }
 
@@ -363,13 +371,13 @@ function renderMeasureReadout() {
   $('#taps-count').textContent = String(state.taps.length);
   const tapsList = $('#taps-list');
   if (state.taps.length === 0) {
-    tapsList.innerHTML = '<span class="taps-empty">No taps captured yet. Tap stringbed 3–5 times for best repeatability.</span>';
+    tapsList.innerHTML = `<span class="taps-empty">${escapeHtml(t('tapsEmpty'))}</span>`;
   } else {
-    tapsList.innerHTML = state.taps.map((t, idx) => {
-      const snrText = t.snrDb > 0 ? ` · ${t.snrDb.toFixed(1)} dB` : (t.source === 'manual' ? ' · manual' : '');
+    tapsList.innerHTML = state.taps.map((tapItem, idx) => {
+      const snrText = tapItem.snrDb > 0 ? ` · ${tapItem.snrDb.toFixed(1)} dB` : (tapItem.source === 'manual' ? ` · ${t('manualWord')}` : '');
       return `
       <span class="tap-chip">
-        <span>#${idx + 1} · ${t.frequencyHz.toFixed(1)} Hz${snrText}</span>
+        <span>#${idx + 1} · ${tapItem.frequencyHz.toFixed(1)} Hz${escapeHtml(snrText)}</span>
         <button type="button" data-remove-tap="${idx}" aria-label="Remove tap ${idx + 1}">&times;</button>
       </span>
     `;
@@ -380,7 +388,7 @@ function renderMeasureReadout() {
 
   if (!agg || !ctx) {
     $('#live-tension-primary').innerHTML = `— <span class="readout-unit" id="live-tension-unit">${state.unit}</span>`;
-    $('#live-tension-secondary').textContent = ctx ? 'Tap stringbed to calculate' : 'Select a racket and string first';
+    $('#live-tension-secondary').textContent = ctx ? t('tapToCalc') : t('selectRacketFirst');
     $('#live-freq-hz').textContent = '— Hz';
     $('#live-freq-std').textContent = '—';
     $('#live-snr-db').textContent = '— dB';
@@ -418,12 +426,13 @@ function renderMeasureReadout() {
   $('#live-tension-secondary').textContent = secondaryStr;
   $('#live-freq-hz').textContent = `${agg.frequencyHz.toFixed(1)} Hz`;
   $('#live-freq-std').textContent = agg.stdHz != null ? `± ${agg.stdHz.toFixed(2)} Hz` : '—';
-  $('#live-snr-db').textContent = agg.snrDb > 0 ? `${agg.snrDb.toFixed(1)} dB` : 'Manual';
+  $('#live-snr-db').textContent = agg.snrDb > 0 ? `${agg.snrDb.toFixed(1)} dB` : t('manualWord');
   $('#live-retention').textContent = retention != null ? `${retention}%` : '100%';
 
   // Save form summary
-  $('#save-summary-freq').textContent = `${agg.frequencyHz.toFixed(1)} Hz (${agg.inlierCount}/${agg.totalCount} ${agg.totalCount === 1 ? 'tap' : 'taps'})`;
-  $('#save-summary-std').textContent = agg.stdHz != null ? `± ${agg.stdHz.toFixed(2)} Hz` : '— (single tap)';
+  const tapLabel = agg.totalCount === 1 ? t('tapWord') : t('tapsWord');
+  $('#save-summary-freq').textContent = `${agg.frequencyHz.toFixed(1)} Hz (${agg.inlierCount}/${agg.totalCount} ${tapLabel})`;
+  $('#save-summary-std').textContent = agg.stdHz != null ? `± ${agg.stdHz.toFixed(2)} Hz` : t('singleTapNote');
   $('#save-summary-tension').textContent = `${calc.tensionLbs.toFixed(1)} lbs / ${calc.tensionKg.toFixed(1)} kg`;
 
   const prev = racket.latest_measurement;
@@ -434,14 +443,14 @@ function renderMeasureReadout() {
     const sign = diff > 0 ? '+' : '';
     $('#save-summary-delta').textContent = `${sign}${diff.toFixed(1)} ${state.unit}`;
   } else {
-    $('#save-summary-delta').textContent = 'Baseline (first reading)';
+    $('#save-summary-delta').textContent = t('baselineFirst');
   }
 
   const sourceLabels = {
-    microphone: 'Live Microphone',
-    audio_file: 'Audio File',
-    simulated: 'Simulated Ping',
-    manual: 'Manual Hz',
+    microphone: t('sourceMic'),
+    audio_file: t('sourceAudioFile'),
+    simulated: t('sourceSimulated'),
+    manual: t('sourceManual'),
   };
   $('#save-summary-source').textContent = sourceLabels[agg.source] || agg.source;
 }
@@ -450,7 +459,7 @@ function renderMeasureReadout() {
 function renderHistoryView() {
   const filterSel = $('#history-racket-filter');
   filterSel.innerHTML = [
-    `<option value="all"${state.historyRacketId === 'all' ? ' selected' : ''}>All Rackets (${state.measurements.length} measurements)</option>`,
+    `<option value="all"${state.historyRacketId === 'all' ? ' selected' : ''}>${escapeHtml(t('allRacketsOption', { count: state.measurements.length }))}</option>`,
     ...state.rackets.map((r) => {
       const sel = String(state.historyRacketId) === String(r.id) ? ' selected' : '';
       return `<option value="${r.id}"${sel}>${escapeHtml(r.name)} (${r.measurement_count})</option>`;
@@ -477,42 +486,43 @@ function renderHistoryView() {
     const lost = state.unit === 'kg'
       ? (oldest.tension_kg - latest.tension_kg)
       : (oldest.tension_lbs - latest.tension_lbs);
+    const deltaStr = `${lost >= 0 ? '-' : '+'}${Math.abs(lost).toFixed(1)} ${state.unit}`;
     $('#kpi-retention-sub').textContent = filtered.length > 1
-      ? `${lost >= 0 ? '-' : '+'}${Math.abs(lost).toFixed(1)} ${state.unit} from first reading`
-      : 'Baseline established';
+      ? t('kpiFromFirst', { delta: deltaStr })
+      : t('kpiBaselineEst');
 
     const hoursSpan = (latest.hours_played || 0) - (oldest.hours_played || 0);
     if (hoursSpan > 0.25 && filtered.length > 1) {
       const rate = lost / hoursSpan;
       $('#kpi-loss-rate').textContent = `${rate >= 0 ? '-' : '+'}${Math.abs(rate).toFixed(2)} ${state.unit}/h`;
-      $('#kpi-loss-rate-sub').textContent = `Across ${hoursSpan.toFixed(1)} court hours`;
+      $('#kpi-loss-rate-sub').textContent = t('kpiAcrossHours', { hours: hoursSpan.toFixed(1) });
     } else {
       $('#kpi-loss-rate').textContent = '—';
-      $('#kpi-loss-rate-sub').textContent = 'Log hours across 2+ sessions';
+      $('#kpi-loss-rate-sub').textContent = t('kpiLogHoursHint');
     }
 
     if (retention == null) {
-      $('#kpi-status').textContent = 'Fresh';
-      $('#kpi-status-sub').textContent = 'Baseline recorded';
+      $('#kpi-status').textContent = t('statusFresh');
+      $('#kpi-status-sub').textContent = t('statusBaselineSub');
     } else if (retention >= 92) {
-      $('#kpi-status').textContent = 'Fresh';
-      $('#kpi-status-sub').textContent = 'Crisp playable response';
+      $('#kpi-status').textContent = t('statusFresh');
+      $('#kpi-status-sub').textContent = t('statusFreshSub');
     } else if (retention >= 85) {
-      $('#kpi-status').textContent = 'Optimal';
-      $('#kpi-status-sub').textContent = 'Settled tension window';
+      $('#kpi-status').textContent = t('statusOptimal');
+      $('#kpi-status-sub').textContent = t('statusOptimalSub');
     } else {
-      $('#kpi-status').textContent = 'Restring';
-      $('#kpi-status-sub').textContent = 'Below 85% tension retention';
+      $('#kpi-status').textContent = t('statusRestring');
+      $('#kpi-status-sub').textContent = t('statusRestringSub');
     }
   } else {
     $('#kpi-latest').textContent = '—';
-    $('#kpi-latest-sub').textContent = 'No readings recorded';
+    $('#kpi-latest-sub').textContent = t('kpiNoData');
     $('#kpi-retention').textContent = '—';
-    $('#kpi-retention-sub').textContent = 'Need baseline measurement';
+    $('#kpi-retention-sub').textContent = t('kpiFreqRatio');
     $('#kpi-loss-rate').textContent = '—';
-    $('#kpi-loss-rate-sub').textContent = 'Per playing hour';
+    $('#kpi-loss-rate-sub').textContent = t('kpiPerHour');
     $('#kpi-status').textContent = '—';
-    $('#kpi-status-sub').textContent = 'No data';
+    $('#kpi-status-sub').textContent = t('kpiNoData');
   }
 
   // Chart (if "All Rackets" is selected, plot the racket with the most recent measurement or show note)
@@ -523,9 +533,9 @@ function renderHistoryView() {
     const primaryRacket = state.rackets.find((r) => r.id === primaryRacketId);
     chartMeasurements = filtered.filter((m) => m.racket_id === primaryRacketId);
     chartTarget = primaryRacket?.target_tension_lbs ?? null;
-    $('#chart-caption').textContent = `Showing latest active racket (${primaryRacket?.name || ''}) — filter above to switch frames`;
+    $('#chart-caption').textContent = t('chartCaptionLatest', { name: primaryRacket?.name || '' });
   } else {
-    $('#chart-caption').textContent = 'Hover or focus any point for details';
+    $('#chart-caption').textContent = t('chartCaptionDefault');
   }
 
   renderTensionChart($('#tension-chart-container'), {
@@ -536,10 +546,12 @@ function renderHistoryView() {
   });
 
   // Table
-  $('#measurements-count-label').textContent = `${filtered.length} ${filtered.length === 1 ? 'entry' : 'entries'}`;
+  $('#measurements-count-label').textContent = filtered.length === 1
+    ? t('entryCountOne')
+    : t('entriesCount', { count: filtered.length });
   const tbody = $('#measurements-tbody');
   if (filtered.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="10" class="muted-text">No measurements found.</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="10" class="muted-text">${escapeHtml(t('noMeasurementsFound'))}</td></tr>`;
     return;
   }
 
@@ -553,9 +565,9 @@ function renderHistoryView() {
     const tapsDetailHtml = taps.length > 0
       ? `
         <details class="taps-detail">
-          <summary>${taps.length} ${taps.length === 1 ? 'tap' : 'taps'}</summary>
+          <summary>${taps.length} ${escapeHtml(taps.length === 1 ? t('tapWord') : t('tapsWord'))}</summary>
           <ul class="taps-detail-list">
-            ${taps.map((t, idx) => `<li>#${idx + 1}: ${Number(t.frequency_hz).toFixed(1)} Hz${Number(t.snr_db) > 0 ? ` (${Number(t.snr_db).toFixed(1)} dB)` : ''}</li>`).join('')}
+            ${taps.map((tapItem, idx) => `<li>#${idx + 1}: ${Number(tapItem.frequency_hz).toFixed(1)} Hz${Number(tapItem.snr_db) > 0 ? ` (${Number(tapItem.snr_db).toFixed(1)} dB)` : ''}</li>`).join('')}
           </ul>
         </details>
       `
@@ -575,7 +587,7 @@ function renderHistoryView() {
         <td class="num">${Number(m.hours_played || 0).toFixed(1)}h</td>
         <td>${escapeHtml(m.notes || '—')}</td>
         <td class="actions-col">
-          <button type="button" class="btn btn-secondary btn-sm" data-delete-measurement="${m.id}">Delete</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-delete-measurement="${m.id}">${escapeHtml(t('btnDelete'))}</button>
         </td>
       </tr>
     `;
@@ -595,7 +607,7 @@ function renderRacketsView() {
   if (filtered.length === 0) {
     grid.innerHTML = `
       <div class="empty-state">
-        <p>${state.rackets.length === 0 ? 'No rackets in your database yet.' : 'No rackets match your search.'}</p>
+        <p>${escapeHtml(state.rackets.length === 0 ? t('noRacketsYet') : t('noRacketsMatch'))}</p>
       </div>
     `;
     return;
@@ -603,15 +615,15 @@ function renderRacketsView() {
 
   grid.innerHTML = filtered.map((r) => {
     const isHybrid = r.current_cross_string_id && r.current_cross_string_id !== r.current_main_string_id;
-    const mainLabel = r.main_string_brand ? `${r.main_string_brand} ${r.main_string_model}` : 'Unassigned';
+    const mainLabel = r.main_string_brand ? `${r.main_string_brand} ${r.main_string_model}` : t('unassigned');
     const crossLabel = r.cross_string_brand ? `${r.cross_string_brand} ${r.cross_string_model}` : mainLabel;
     const badge = getRetentionBadge(r.retention_percent);
     const latestStr = r.latest_measurement
       ? formatTension(r.latest_measurement.tension_lbs, r.latest_measurement.tension_kg)
-      : 'Not measured';
+      : t('notMeasured');
     const latestMeta = r.latest_measurement
       ? `${r.latest_measurement.frequency_hz.toFixed(1)} Hz · ${formatShortDate(r.latest_measurement.measured_at)}`
-      : `${r.measurement_count} readings`;
+      : t('readingsCount', { count: r.measurement_count });
 
     return `
       <article class="racket-card">
@@ -626,8 +638,8 @@ function renderRacketsView() {
         <div class="racket-specs">
           <span class="chip">${r.head_size_sqin} in²</span>
           <span class="chip">${r.mains_count}×${r.crosses_count}</span>
-          ${isHybrid ? '<span class="chip chip-hybrid">Hybrid</span>' : ''}
-          ${r.calibration_factor !== 1 ? `<span class="chip">Calib ${r.calibration_factor.toFixed(2)}×</span>` : ''}
+          ${isHybrid ? `<span class="chip chip-hybrid">${escapeHtml(t('chipHybrid'))}</span>` : ''}
+          ${r.calibration_factor !== 1 ? `<span class="chip">${escapeHtml(t('specCalib'))} ${r.calibration_factor.toFixed(2)}×</span>` : ''}
         </div>
 
         <div class="racket-telemetry">
@@ -635,24 +647,24 @@ function renderRacketsView() {
             <div class="racket-tension-val">${escapeHtml(latestStr)}</div>
             <div class="muted-text">${escapeHtml(latestMeta)}</div>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" data-measure-racket="${r.id}">Measure</button>
+          <button type="button" class="btn btn-primary btn-sm" data-measure-racket="${r.id}">${escapeHtml(t('navMeasure'))}</button>
         </div>
 
         <div class="racket-string-box">
-          <div>Mains: <strong>${escapeHtml(mainLabel)}</strong></div>
-          ${isHybrid ? `<div>Crosses: <strong>${escapeHtml(crossLabel)}</strong></div>` : ''}
+          <div>${escapeHtml(t('labelMains'))}: <strong>${escapeHtml(mainLabel)}</strong></div>
+          ${isHybrid ? `<div>${escapeHtml(t('labelCrosses'))}: <strong>${escapeHtml(crossLabel)}</strong></div>` : ''}
           <div>
-            Target: <strong>${r.target_tension_lbs ? formatTension(r.target_tension_lbs, null) : '—'}</strong>
-            · Strung: <strong>${escapeHtml(r.strung_at || '—')}</strong>
+            ${escapeHtml(t('labelTarget'))}: <strong>${r.target_tension_lbs ? formatTension(r.target_tension_lbs, null) : '—'}</strong>
+            · ${escapeHtml(t('labelStrung'))}: <strong>${escapeHtml(r.strung_at || '—')}</strong>
           </div>
           ${r.notes ? `<div class="muted-text">${escapeHtml(r.notes)}</div>` : ''}
         </div>
 
         <div class="racket-card-actions">
-          <button type="button" class="btn btn-secondary btn-sm" data-restring-racket="${r.id}">Log Restring</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-track-racket="${r.id}">History (${r.measurement_count})</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-edit-racket="${r.id}">Edit</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-delete-racket="${r.id}">Delete</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-restring-racket="${r.id}">${escapeHtml(t('btnLogRestring'))}</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-track-racket="${r.id}">${escapeHtml(t('btnHistory'))} (${r.measurement_count})</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-racket="${r.id}">${escapeHtml(t('btnEdit'))}</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-delete-racket="${r.id}">${escapeHtml(t('btnDelete'))}</button>
         </div>
       </article>
     `;
@@ -670,7 +682,7 @@ function renderStringsView() {
 
   const tbody = $('#strings-tbody');
   if (filtered.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" class="muted-text">No strings match your filter.</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="8" class="muted-text">${escapeHtml(t('noStringsMatch'))}</td></tr>`;
     return;
   }
 
@@ -681,15 +693,15 @@ function renderStringsView() {
         <div>${escapeHtml(s.model)}</div>
         ${s.notes ? `<div class="hint">${escapeHtml(s.notes)}</div>` : ''}
       </td>
-      <td><span class="chip">${escapeHtml(s.material)}</span></td>
+      <td><span class="chip">${escapeHtml(translateMaterial(s.material))}</span></td>
       <td class="num">${s.gauge_mm.toFixed(2)} mm${s.gauge_label ? ` (${escapeHtml(s.gauge_label)})` : ''}</td>
       <td class="num">${s.density_g_cm3.toFixed(2)}</td>
       <td class="num"><strong>${s.linear_density_g_m.toFixed(3)}</strong></td>
       <td class="num">${s.measurements_count || 0}</td>
       <td class="actions-col">
         <div class="table-actions">
-          <button type="button" class="btn btn-secondary btn-sm" data-edit-string="${s.id}">Edit</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-delete-string="${s.id}">Delete</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-string="${s.id}">${escapeHtml(t('btnEdit'))}</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-delete-string="${s.id}">${escapeHtml(t('btnDelete'))}</button>
         </div>
       </td>
     </tr>
@@ -719,11 +731,11 @@ function openRacketDialog(racket = null) {
   form.reset();
   $('#racket-form-error').hidden = true;
 
-  $('#racket-main-string').innerHTML = `<option value="">— Unassigned —</option>${buildStringOptionsHtml(racket?.current_main_string_id, false)}`;
-  $('#racket-cross-string').innerHTML = `<option value="">Same as main string</option>${buildStringOptionsHtml(racket?.current_cross_string_id, false)}`;
+  $('#racket-main-string').innerHTML = `<option value="">— ${escapeHtml(t('unassigned'))} —</option>${buildStringOptionsHtml(racket?.current_main_string_id, false)}`;
+  $('#racket-cross-string').innerHTML = `<option value="">${escapeHtml(t('sameAsMain'))}</option>${buildStringOptionsHtml(racket?.current_cross_string_id, false)}`;
 
   if (racket) {
-    $('#racket-dialog-title').textContent = 'Edit Racket';
+    $('#racket-dialog-title').textContent = t('dlgEditRacket');
     $('#racket-id').value = String(racket.id);
     $('#racket-name').value = racket.name;
     $('#racket-brand').value = racket.brand;
@@ -738,7 +750,7 @@ function openRacketDialog(racket = null) {
     $('#racket-calibration').value = String(racket.calibration_factor ?? 1.0);
     $('#racket-notes').value = racket.notes || '';
   } else {
-    $('#racket-dialog-title').textContent = 'Add Racket';
+    $('#racket-dialog-title').textContent = t('dlgAddRacket');
     $('#racket-id').value = '';
     $('#racket-head-size').value = '98';
     $('#racket-mains').value = '16';
@@ -780,7 +792,7 @@ function openStringDialog(str = null) {
   $('#string-form-error').hidden = true;
 
   if (str) {
-    $('#string-dialog-title').textContent = 'Edit String';
+    $('#string-dialog-title').textContent = t('dlgEditString');
     $('#string-id').value = String(str.id);
     $('#string-brand').value = str.brand;
     $('#string-model').value = str.model;
@@ -795,7 +807,7 @@ function openStringDialog(str = null) {
     $('#string-manual-linear').checked = isManual;
     $('#string-linear-density').readOnly = !isManual;
   } else {
-    $('#string-dialog-title').textContent = 'Add String';
+    $('#string-dialog-title').textContent = t('dlgAddString');
     $('#string-id').value = '';
     $('#string-material').value = 'Polyester';
     $('#string-gauge-mm').value = '1.25';
@@ -1417,28 +1429,28 @@ function renderCloudStatus() {
   pill.classList.remove('is-connected', 'is-syncing', 'is-error');
   if (status.syncState.status === 'syncing') {
     pill.classList.add('is-syncing');
-    label.textContent = 'Syncing…';
+    label.textContent = t('cloudSyncing');
   } else if (status.syncState.status === 'error') {
     pill.classList.add('is-error');
-    label.textContent = 'Drive Error';
+    label.textContent = t('cloudError');
   } else if (status.signedIn && status.mode === 'gdrive') {
     pill.classList.add('is-connected');
     label.textContent = `Drive: ${status.folder.name}`;
   } else if (status.mode === 'server') {
-    label.textContent = 'SQLite · Drive Sync';
+    label.textContent = t('cloudSqliteDrive');
   } else {
-    label.textContent = 'Google Drive';
+    label.textContent = t('cloudDrive');
   }
 
   const modeLabels = {
-    server: 'Local SQLite Server (data/tension.db)',
-    browser: 'Browser Local Storage',
-    gdrive: 'Google Drive (Auto-Sync Enabled)',
+    server: t('storageServer'),
+    browser: t('storageBrowser'),
+    gdrive: t('storageGdrive'),
   };
   $('#cloud-mode-label').textContent = modeLabels[status.mode] || status.mode;
   $('#cloud-user-label').textContent = status.signedIn && status.user
     ? `${status.user.name}${status.user.email && status.user.email !== status.user.name ? ` (${status.user.email})` : ''}`
-    : 'Not signed in';
+    : t('notSignedIn');
   $('#cloud-folder-label').textContent = status.folder.name || 'tennis_string_tension';
   $('#cloud-synced-label').textContent = status.folder.lastSyncedAt ? formatDateTime(status.folder.lastSyncedAt) : '—';
 
@@ -1647,7 +1659,33 @@ function wireCloudSyncEvents() {
 }
 
 // ==================== BOOTSTRAP ====================
+function wireLanguagePicker() {
+  const langSelect = $('#lang-select');
+  if (!langSelect) return;
+  langSelect.value = getLanguage();
+  applyDomTranslations();
+
+  langSelect.addEventListener('change', (e) => {
+    setLanguage(e.target.value);
+    applyDomTranslations();
+    renderCloudStatus();
+    renderMeasureSelectors();
+    renderMeasureReadout();
+    renderSpectrum();
+    renderHistoryView();
+    renderRacketsView();
+    renderStringsView();
+    if (!state.micRunning) {
+      $('#btn-toggle-mic-label').textContent = t('btnStartMic');
+      $('#mic-status-text').textContent = t('micIdle');
+    } else {
+      $('#btn-toggle-mic-label').textContent = t('btnStopMic');
+    }
+  });
+}
+
 async function init() {
+  wireLanguagePicker();
   wireEvents();
   meter.setSensitivity(Number($('#mic-sensitivity').value) / 100);
   try {

@@ -162,8 +162,33 @@ body {
 
 .header-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.55rem;
+}
+
+.lang-picker {
+  display: inline-flex;
+  align-items: center;
+}
+
+.lang-select {
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  min-height: 40px;
+  width: auto;
+  cursor: pointer;
+}
+
+.lang-select:hover {
+  background: var(--surface-muted);
+  border-color: var(--court);
 }
 
 .cloud-pill {

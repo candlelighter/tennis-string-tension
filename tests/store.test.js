@@ -2,6 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BrowserStore } from '../public/js/store.js';
 import { parseDriveFolderId } from '../public/js/gdrive.js';
+import {
+  SUPPORTED_LANGUAGES,
+  TRANSLATIONS,
+  setLanguage,
+  getLanguageMeta,
+  t,
+  translateMaterial,
+} from '../public/js/i18n.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -65,4 +73,38 @@ test('parseDriveFolderId extracts folder IDs from URLs and raw IDs', () => {
   );
   assert.equal(parseDriveFolderId('1AbCdEfGhIjKlMnOpQrStUvWxYz'), '1AbCdEfGhIjKlMnOpQrStUvWxYz');
   assert.equal(parseDriveFolderId('not a folder'), null);
+});
+
+test('i18n supports all 10 requested languages with complete translation keys and RTL for Arabic', () => {
+  const expectedCodes = ['en', 'zh-CN', 'ja', 'ko', 'fr', 'de', 'it', 'es', 'ar', 'hi'];
+  assert.deepEqual(
+    SUPPORTED_LANGUAGES.map((l) => l.code),
+    expectedCodes
+  );
+
+  const enKeys = Object.keys(TRANSLATIONS.en);
+  assert.ok(enKeys.length > 100);
+
+  for (const code of expectedCodes) {
+    const dict = TRANSLATIONS[code];
+    assert.ok(dict, `Missing translation dictionary for ${code}`);
+    for (const key of enKeys) {
+      assert.equal(typeof dict[key], 'string', `Missing key "${key}" in language "${code}"`);
+      assert.ok(dict[key].length > 0, `Empty key "${key}" in language "${code}"`);
+    }
+  }
+
+  setLanguage('ar');
+  assert.equal(getLanguageMeta().dir, 'rtl');
+  assert.equal(t('navMeasure'), 'القياس');
+
+  setLanguage('zh-CN');
+  assert.equal(getLanguageMeta().dir, 'ltr');
+  assert.equal(t('allRacketsOption', { count: 5 }), '全部球拍（5 条记录）');
+  assert.equal(translateMaterial('Natural Gut'), '天然羊肠线');
+
+  setLanguage('hi');
+  assert.equal(t('navMeasure'), 'मापें');
+
+  setLanguage('en');
 });

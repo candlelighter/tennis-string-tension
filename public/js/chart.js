@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 /**
  * Interactive responsive SVG tension-tracking chart.
  * Zero external dependencies, crisp scaling, hover/focus tooltips, and target/restring markers.
@@ -40,7 +42,7 @@ export function renderTensionChart(container, {
   if (!measurements || measurements.length === 0) {
     container.innerHTML = `
       <div class="chart-empty">
-        <p>No measurements yet for this filter. Capture a tap in the <strong>Measure</strong> tab to begin tracking tension decay.</p>
+        <p>${escapeHtml(t('chartEmpty'))}</p>
       </div>
     `;
     return;
@@ -152,18 +154,18 @@ export function renderTensionChart(container, {
         `).join('')}
 
         <!-- Axis labels -->
-        <text x="14" y="${(pad.top + plotH / 2).toFixed(1)}" text-anchor="middle" fill="#52645e" font-size="11" font-weight="600" transform="rotate(-90 14 ${(pad.top + plotH / 2).toFixed(1)})">Tension (${unit})</text>
+        <text x="14" y="${(pad.top + plotH / 2).toFixed(1)}" text-anchor="middle" fill="#52645e" font-size="11" font-weight="600" transform="rotate(-90 14 ${(pad.top + plotH / 2).toFixed(1)})">${escapeHtml(t('chartAxisTension', { unit }))}</text>
 
         <!-- 85% Restring Alert Threshold -->
         ${restringY !== null && points.length > 1 ? `
           <line x1="${pad.left}" y1="${restringY.toFixed(1)}" x2="${width - pad.right}" y2="${restringY.toFixed(1)}" stroke="#d95d39" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.8" />
-          <text x="${width - pad.right - 4}" y="${(restringY - 5).toFixed(1)}" text-anchor="end" fill="#b84220" font-size="10.5" font-weight="600">85% Restring Zone (${restringThreshold.toFixed(1)} ${unit})</text>
+          <text x="${width - pad.right - 4}" y="${(restringY - 5).toFixed(1)}" text-anchor="end" fill="#b84220" font-size="10.5" font-weight="600">${escapeHtml(t('chartRestringZone', { val: restringThreshold.toFixed(1), unit }))}</text>
         ` : ''}
 
         <!-- Reference Pull Target Line -->
         ${showTarget ? `
           <line x1="${pad.left}" y1="${targetY.toFixed(1)}" x2="${width - pad.right}" y2="${targetY.toFixed(1)}" stroke="#0b6e4f" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.6" />
-          <text x="${pad.left + 6}" y="${(targetY - 5).toFixed(1)}" text-anchor="start" fill="#0b6e4f" font-size="10.5" font-weight="600">Pull Target (${targetVal.toFixed(1)} ${unit})</text>
+          <text x="${pad.left + 6}" y="${(targetY - 5).toFixed(1)}" text-anchor="start" fill="#0b6e4f" font-size="10.5" font-weight="600">${escapeHtml(t('chartPullTarget', { val: targetVal.toFixed(1), unit }))}</text>
         ` : ''}
 
         <!-- Area fill -->
@@ -201,7 +203,7 @@ export function renderTensionChart(container, {
       <div class="tt-meta">
         <div>${escapeHtml(formatFullDate(m.measured_at))}</div>
         <div>${escapeHtml(stringText)}</div>
-        <div>Retention: <strong>${m.retention_percent != null ? `${m.retention_percent}%` : '—'}</strong> · ${m.hours_played}h played</div>
+        <div>${escapeHtml(t('thRetention'))}: <strong>${m.retention_percent != null ? `${m.retention_percent}%` : '—'}</strong> · ${m.hours_played}h</div>
         ${m.notes ? `<div class="tt-note">${escapeHtml(m.notes)}</div>` : ''}
       </div>
     `;
