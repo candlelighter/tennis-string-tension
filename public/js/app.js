@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { DEFAULT_GOOGLE_CLIENT_ID } from './config.js';
 import {
   MATERIAL_DENSITIES,
   calculateLinearDensity,
@@ -1479,9 +1480,12 @@ function wireCloudSyncEvents() {
   $('#btn-open-cloud').addEventListener('click', async () => {
     $('#cloud-error').hidden = true;
     const status = api.getCloudStatus();
-    $('#cloud-client-id').value = status.clientId || '';
+    const hasDefaultClientId = Boolean(DEFAULT_GOOGLE_CLIENT_ID);
+    const detailsEl = $('#cloud-client-id-details');
+    detailsEl.hidden = hasDefaultClientId;
+    detailsEl.open = !status.clientId;
+    $('#cloud-client-id').value = hasDefaultClientId ? '' : (status.clientId || '');
     $('#cloud-folder-name-init').value = status.folder.name || 'tennis_string_tension';
-    $('#cloud-client-id-details').open = !status.clientId;
     renderCloudStatus();
     $('#cloud-dialog').showModal();
     if (status.signedIn) {
@@ -1493,11 +1497,11 @@ function wireCloudSyncEvents() {
     const errEl = $('#cloud-error');
     errEl.hidden = true;
     const btn = $('#btn-google-signin');
-    const clientId = $('#cloud-client-id').value.trim();
+    const customClientId = $('#cloud-client-id-details').hidden ? undefined : $('#cloud-client-id').value.trim();
     const folderName = $('#cloud-folder-name-init').value.trim() || 'tennis_string_tension';
     btn.disabled = true;
     try {
-      const res = await api.connectGoogleDrive({ clientId, folderName });
+      const res = await api.connectGoogleDrive({ clientId: customClientId, folderName });
       await refreshAllData();
       renderCloudStatus();
       await populateDriveFoldersList();

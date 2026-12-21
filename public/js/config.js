@@ -10,7 +10,7 @@
  *
  * Users can also configure or override a Client ID directly in the app's Cloud Sync dialog.
  */
-export const DEFAULT_GOOGLE_CLIENT_ID = '';
+export const DEFAULT_GOOGLE_CLIENT_ID = '1096279685424-add9k0dfsficbod8qqbhnlka9741d8e6.apps.googleusercontent.com';
 export const DEFAULT_DRIVE_FOLDER_NAME = 'tennis_string_tension';
 export const DRIVE_FILES = {
   rackets: 'rackets.json',
