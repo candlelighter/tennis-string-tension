@@ -1,0 +1,15 @@
+# Local SQLite database files (auto-created on first run)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# macOS / OS metadata
+.DS_Store
+Thumbs.db
+
+# Node / environment / logs
+node_modules/
+.env
+.env.*
+*.log
+npm-debug.log*

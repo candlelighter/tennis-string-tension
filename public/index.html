@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StringPulse — Acoustic Tennis String Tension Meter &amp; Database</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <rect width="28" height="28" rx="8" fill="#0e1715"/>
+            <circle cx="14" cy="14" r="9" stroke="#c8f135" stroke-width="2"/>
+            <path d="M9 7.5C11.5 10.5 11.5 17.5 9 20.5M19 7.5C16.5 10.5 16.5 17.5 19 20.5" stroke="#c8f135" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M6 14H22" stroke="#c8f135" stroke-width="1.3" stroke-dasharray="2 2"/>
+          </svg>
+        </span>
+        <div>
+          <span class="brand-name">StringPulse</span>
+          <span class="brand-sub">Acoustic Tension Meter &amp; Database</span>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <div role="tablist" aria-label="App views" class="nav-tabs">
+          <button type="button" role="tab" id="tab-measure" aria-selected="true" aria-controls="panel-measure" class="nav-tab is-active" data-view="measure">Measure</button>
+          <button type="button" role="tab" id="tab-history" aria-selected="false" aria-controls="panel-history" class="nav-tab" data-view="history">Track &amp; History</button>
+          <button type="button" role="tab" id="tab-rackets" aria-selected="false" aria-controls="panel-rackets" class="nav-tab" data-view="rackets">Rackets <span class="tab-badge" id="badge-rackets">0</span></button>
+          <button type="button" role="tab" id="tab-strings" aria-selected="false" aria-controls="panel-strings" class="nav-tab" data-view="strings">Strings <span class="tab-badge" id="badge-strings">0</span></button>
+        </div>
+      </nav>
+
+      <div class="header-controls">
+        <fieldset class="unit-toggle">
+          <legend class="visually-hidden">Tension unit</legend>
+          <input type="radio" id="unit-lbs" name="unit" value="lbs" checked class="visually-hidden">
+          <label for="unit-lbs" class="unit-option">lbs</label>
+          <input type="radio" id="unit-kg" name="unit" value="kg" class="visually-hidden">
+          <label for="unit-kg" class="unit-option">kg</label>
+        </fieldset>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <main class="app-main">
+    <!-- ==================== VIEW 1: MEASURE ==================== -->
+    <section id="panel-measure" role="tabpanel" aria-labelledby="tab-measure" class="view-panel">
+      <div class="page-head">
+        <div>
+          <h1>Acoustic Tension Measurement</h1>
+          <p class="page-lead">Remove vibration dampener, hold racket by handle 10–15 cm from mic, and tap the center of the stringbed 3 times.</p>
+        </div>
+        <div class="head-actions">
+          <button type="button" class="btn btn-secondary" id="btn-open-calibrate">Calibrate Racket</button>
+        </div>
+      </div>
+
+      <!-- Setup Strip -->
+      <section class="card setup-card" aria-labelledby="setup-heading">
+        <h2 id="setup-heading" class="section-title">1. Select Racket &amp; String Setup</h2>
+        <div class="setup-grid">
+          <div class="field">
+            <label for="measure-racket">Racket <span aria-hidden="true">*</span></label>
+            <select id="measure-racket" name="racket_id"></select>
+          </div>
+          <div class="field">
+            <label for="measure-main-string">Main String <span aria-hidden="true">*</span></label>
+            <select id="measure-main-string" name="main_string_id"></select>
+          </div>
+          <div class="field">
+            <label for="measure-cross-string">Cross String</label>
+            <select id="measure-cross-string" name="cross_string_id"></select>
+          </div>
+        </div>
+        <div id="measure-spec-strip" class="spec-strip" aria-live="polite"></div>
+      </section>
+
+      <div class="measure-layout">
+        <!-- Dark Acoustic Telemetry Panel -->
+        <section class="instrument-panel" aria-labelledby="meter-heading">
+          <div class="instrument-header">
+            <div>
+              <h2 id="meter-heading" class="instrument-title">2. Acoustic Spectrum Analyzer</h2>
+              <p class="instrument-status" id="mic-status-text">Microphone idle — ready to listen</p>
+            </div>
+            <div class="mic-level-wrap" aria-label="Microphone input level">
+              <span class="mic-level-label">INPUT</span>
+              <div class="mic-level-bar">
+                <div class="mic-level-fill" id="mic-level-fill"></div>
+              </div>
+              <span class="mic-level-db" id="mic-level-db">— dB</span>
+            </div>
+          </div>
+
+          <div class="instrument-readout">
+            <div class="readout-primary">
+              <span class="readout-label">MEASURED TENSION</span>
+              <div class="readout-value" id="live-tension-primary">— <span class="readout-unit" id="live-tension-unit">lbs</span></div>
+              <div class="readout-sub" id="live-tension-secondary">Tap stringbed to calculate</div>
+            </div>
+            <div class="readout-metrics">
+              <div class="mini-metric">
+                <span class="mini-label">FUNDAMENTAL</span>
+                <span class="mini-value" id="live-freq-hz">— Hz</span>
+              </div>
+              <div class="mini-metric">
+                <span class="mini-label">FREQ STD</span>
+                <span class="mini-value" id="live-freq-std">—</span>
+              </div>
+              <div class="mini-metric">
+                <span class="mini-label">AVG SNR</span>
+                <span class="mini-value" id="live-snr-db">— dB</span>
+              </div>
+              <div class="mini-metric">
+                <span class="mini-label">RETENTION</span>
+                <span class="mini-value" id="live-retention">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="spectrum-box">
+            <canvas id="spectrum-canvas" width="680" height="210" aria-label="Real-time audio frequency spectrum"></canvas>
+          </div>
+
+          <div class="instrument-controls">
+            <div class="primary-actions">
+              <button type="button" class="btn btn-optic" id="btn-toggle-mic">
+                <span class="mic-dot" aria-hidden="true"></span>
+                <span id="btn-toggle-mic-label">Start Microphone</span>
+              </button>
+              <button type="button" class="btn btn-dark-ghost" id="btn-simulate-tap" title="Synthesize a realistic stringbed ping and run it through the FFT analyzer">
+                Simulate Tap
+              </button>
+              <label class="btn btn-dark-ghost file-btn" for="audio-file-input">
+                Upload Audio
+                <input type="file" id="audio-file-input" accept="audio/*" class="visually-hidden">
+              </label>
+            </div>
+
+            <div class="tuning-controls">
+              <div class="range-field">
+                <label for="mic-sensitivity">Tap Sensitivity: <strong id="mic-sensitivity-val">70%</strong></label>
+                <input type="range" id="mic-sensitivity" min="15" max="95" step="5" value="70">
+              </div>
+              <div class="band-inputs">
+                <div class="compact-input">
+                  <label for="band-min-hz">Min Hz</label>
+                  <input type="number" id="band-min-hz" value="300" min="150" max="800" step="10" inputmode="numeric">
+                </div>
+                <div class="compact-input">
+                  <label for="band-max-hz">Max Hz</label>
+                  <input type="number" id="band-max-hz" value="900" min="400" max="1500" step="10" inputmode="numeric">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Captured Taps Tray -->
+          <div class="taps-tray">
+            <div class="taps-header">
+              <span>Captured Taps (<strong id="taps-count">0</strong>) — trimmed average</span>
+              <button type="button" class="btn-link-dark" id="btn-clear-taps">Clear taps</button>
+            </div>
+            <div id="taps-list" class="taps-list">
+              <span class="taps-empty">No taps captured yet. Tap stringbed 3–5 times for best repeatability.</span>
+            </div>
+          </div>
+
+          <details class="manual-entry">
+            <summary>Enter frequency manually (Hz)</summary>
+            <div class="manual-row">
+              <div class="field-inline">
+                <label for="manual-freq-input">Frequency (Hz)</label>
+                <input type="number" id="manual-freq-input" min="150" max="1500" step="0.1" inputmode="decimal" placeholder="e.g. 585.4">
+              </div>
+              <button type="button" class="btn btn-dark-ghost" id="btn-add-manual-tap">Add Reading</button>
+            </div>
+          </details>
+        </section>
+
+        <!-- Save Measurement Form -->
+        <section class="card save-card" aria-labelledby="save-heading">
+          <h2 id="save-heading" class="section-title">3. Save to Database</h2>
+          <form id="save-measurement-form" action="/api/measurements" method="POST" aria-labelledby="save-heading" novalidate>
+            <div class="save-summary" id="save-summary">
+              <div class="summary-row">
+                <span>Averaged Frequency</span>
+                <strong id="save-summary-freq">— Hz</strong>
+              </div>
+              <div class="summary-row" id="save-summary-std-row">
+                <span>Frequency Std Dev</span>
+                <strong id="save-summary-std">—</strong>
+              </div>
+              <div class="summary-row">
+                <span>Dynamic Tension</span>
+                <strong id="save-summary-tension">—</strong>
+              </div>
+              <div class="summary-row">
+                <span>vs. Previous Reading</span>
+                <strong id="save-summary-delta">—</strong>
+              </div>
+              <div class="summary-row">
+                <span>Source</span>
+                <strong id="save-summary-source">—</strong>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="measure-hours">Court Hours Played Since Stringing</label>
+              <input type="number" id="measure-hours" name="hours_played" min="0" max="1000" step="0.5" value="0" inputmode="decimal" aria-describedby="hours-hint">
+              <span id="hours-hint" class="hint">Cumulative playing hours on this string job.</span>
+            </div>
+
+            <div class="field">
+              <label for="measure-notes">Session Notes</label>
+              <textarea id="measure-notes" name="notes" rows="3" maxlength="400" placeholder="e.g. After 2h outdoor clay practice, felt slightly softer"></textarea>
+            </div>
+
+            <p id="save-form-error" class="form-error" role="alert" hidden></p>
+
+            <button type="submit" class="btn btn-primary btn-block" id="btn-save-measurement">Save Measurement</button>
+          </form>
+
+          <div class="physics-note">
+            <h3>About Dynamic Tension</h3>
+            <p>Calculated from the 2D elliptical membrane model (Cross &amp; Bower, 2001) using your racket's head area, string pattern, and string linear mass density. Actual dynamic tension right off a stringing machine is typically 75–85% of pull tension; use <strong>Calibrate Racket</strong> if you prefer readings scaled to your stringer's reference tension.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: TRACK & HISTORY ==================== -->
+    <section id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="view-panel" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Tension Tracking &amp; History</h1>
+          <p class="page-lead">Monitor tension loss across court sessions and know exactly when to restring.</p>
+        </div>
+        <div class="head-actions">
+          <a id="btn-export-csv" href="/api/measurements/export.csv" class="btn btn-secondary" download>Export CSV</a>
+        </div>
+      </div>
+
+      <section class="card filter-bar">
+        <search class="history-filters">
+          <div class="field">
+            <label for="history-racket-filter">Filter by Racket</label>
+            <select id="history-racket-filter" name="racket_id"></select>
+          </div>
+          <fieldset class="axis-toggle">
+            <legend>Chart X-Axis</legend>
+            <div class="radio-row">
+              <input type="radio" id="axis-date" name="x_axis" value="date" checked>
+              <label for="axis-date">Date</label>
+              <input type="radio" id="axis-hours" name="x_axis" value="hours">
+              <label for="axis-hours">Hours Played</label>
+            </div>
+          </fieldset>
+        </search>
+      </section>
+
+      <div class="kpi-grid" id="history-kpis">
+        <div class="kpi-card">
+          <span class="kpi-label">Latest Tension</span>
+          <strong class="kpi-value" id="kpi-latest">—</strong>
+          <span class="kpi-sub" id="kpi-latest-sub">No data</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Retention vs Fresh</span>
+          <strong class="kpi-value" id="kpi-retention">—</strong>
+          <span class="kpi-sub" id="kpi-retention-sub">Frequency-squared ratio</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Loss Rate</span>
+          <strong class="kpi-value" id="kpi-loss-rate">—</strong>
+          <span class="kpi-sub" id="kpi-loss-rate-sub">Per playing hour</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Stringbed Status</span>
+          <strong class="kpi-value" id="kpi-status">—</strong>
+          <span class="kpi-sub" id="kpi-status-sub">Based on retention</span>
+        </div>
+      </div>
+
+      <section class="card chart-card" aria-labelledby="chart-heading">
+        <div class="card-header-row">
+          <h2 id="chart-heading" class="section-title">Tension Decay Curve</h2>
+          <span class="chart-caption" id="chart-caption">Hover or focus any point for details</span>
+        </div>
+        <div id="tension-chart-container"></div>
+      </section>
+
+      <section class="card table-card" aria-labelledby="history-table-heading">
+        <div class="card-header-row">
+          <h2 id="history-table-heading" class="section-title">Saved Measurements</h2>
+          <span class="muted-text" id="measurements-count-label">0 entries</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Racket</th>
+                <th>String Setup</th>
+                <th class="num">Avg Freq (Hz)</th>
+                <th class="num">Std (Hz)</th>
+                <th class="num">Tension</th>
+                <th class="num">Retention</th>
+                <th class="num">Hours</th>
+                <th>Notes</th>
+                <th class="actions-col">Action</th>
+              </tr>
+            </thead>
+            <tbody id="measurements-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== VIEW 3: RACKETS DATABASE ==================== -->
+    <section id="panel-rackets" role="tabpanel" aria-labelledby="tab-rackets" class="view-panel" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Rackets Database</h1>
+          <p class="page-lead">Manage frames, head sizes, string patterns, active string jobs, and calibration factors.</p>
+        </div>
+        <div class="head-actions">
+          <button type="button" class="btn btn-primary" id="btn-add-racket">+ Add Racket</button>
+        </div>
+      </div>
+
+      <search class="search-bar">
+        <label for="rackets-search" class="visually-hidden">Search rackets</label>
+        <input type="search" id="rackets-search" name="q" placeholder="Search rackets by name, brand, model, or string…" autocorrect="off" autocapitalize="none" spellcheck="false">
+      </search>
+
+      <div id="rackets-grid" class="rackets-grid"></div>
+    </section>
+
+    <!-- ==================== VIEW 4: STRINGS DATABASE ==================== -->
+    <section id="panel-strings" role="tabpanel" aria-labelledby="tab-strings" class="view-panel" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Strings Database</h1>
+          <p class="page-lead">Catalog tennis strings with gauge, material density, and linear mass density (g/m) for accurate acoustic calculations.</p>
+        </div>
+        <div class="head-actions">
+          <button type="button" class="btn btn-primary" id="btn-add-string">+ Add String</button>
+        </div>
+      </div>
+
+      <search class="search-bar strings-search-bar">
+        <div class="search-input-wrap">
+          <label for="strings-search" class="visually-hidden">Search strings</label>
+          <input type="search" id="strings-search" name="q" placeholder="Search strings by brand, model, or gauge…" autocorrect="off" autocapitalize="none" spellcheck="false">
+        </div>
+        <div class="material-pills" id="strings-material-filter" role="group" aria-label="Filter by string material">
+          <button type="button" class="pill is-active" data-material="all">All</button>
+          <button type="button" class="pill" data-material="Polyester">Polyester</button>
+          <button type="button" class="pill" data-material="Multifilament">Multifilament</button>
+          <button type="button" class="pill" data-material="Natural Gut">Natural Gut</button>
+          <button type="button" class="pill" data-material="Synthetic Gut">Synthetic Gut</button>
+          <button type="button" class="pill" data-material="Kevlar/Aramid">Kevlar/Aramid</button>
+        </div>
+      </search>
+
+      <section class="card table-card">
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Brand</th>
+                <th>Model</th>
+                <th>Material</th>
+                <th class="num">Gauge</th>
+                <th class="num">Density (g/cm³)</th>
+                <th class="num">Linear Mass (g/m)</th>
+                <th class="num">Records</th>
+                <th class="actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="strings-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- ==================== NATIVE DIALOGS ==================== -->
+
+  <!-- Add / Edit Racket Dialog -->
+  <dialog id="racket-dialog" class="modal-dialog" closedby="any" aria-labelledby="racket-dialog-title">
+    <div class="dialog-header">
+      <h1 id="racket-dialog-title">Add Racket</h1>
+      <button type="button" class="icon-close" data-close-dialog="racket-dialog" aria-label="Close dialog">&times;</button>
+    </div>
+    <form id="racket-form" method="POST" action="/api/rackets" novalidate>
+      <input type="hidden" id="racket-id" name="id">
+
+      <div class="field preset-field">
+        <label for="racket-preset">Quick-Fill Common Frame (Optional)</label>
+        <select id="racket-preset" name="preset">
+          <option value="">— Choose a preset or enter custom specs —</option>
+          <option value="Babolat|Pure Aero 98|98|16|20|1.33">Babolat Pure Aero 98 (98 in², 16×20)</option>
+          <option value="Babolat|Pure Drive|100|16|19|1.32">Babolat Pure Drive (100 in², 16×19)</option>
+          <option value="Wilson|Blade 98 16x19 v9|98|16|19|1.33">Wilson Blade 98 v9 (98 in², 16×19)</option>
+          <option value="Wilson|Blade 98 18x20 v9|98|18|20|1.33">Wilson Blade 98 v9 (98 in², 18×20)</option>
+          <option value="Wilson|Pro Staff 97 v14|97|16|19|1.34">Wilson Pro Staff 97 v14 (97 in², 16×19)</option>
+          <option value="Head|Speed MP 2026|100|16|19|1.33">Head Speed MP 2026 (100 in², 16×19)</option>
+          <option value="Head|Radical Team 700 2023|102|16|19|1.32">Head Radical Team 700 2023 (102 in², 16×19)</option>
+          <option value="Head|Radical MP|98|16|19|1.34">Head Radical MP (98 in², 16×19)</option>
+          <option value="Head|Gravity Pro|100|18|20|1.31">Head Gravity Pro (100 in², 18×20)</option>
+          <option value="Yonex|EZONE 98|98|16|19|1.32">Yonex EZONE 98 (98 in², 16×19)</option>
+          <option value="Yonex|EZONE 100|100|16|19|1.32">Yonex EZONE 100 (100 in², 16×19)</option>
+          <option value="Yonex|VCORE 98|98|16|19|1.32">Yonex VCORE 98 (98 in², 16×19)</option>
+          <option value="Tecnifibre|TFight 305 ISO|98|18|19|1.33">Tecnifibre TFight 305 (98 in², 18×19)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="racket-name">Racket Nickname / Label <span aria-hidden="true">*</span></label>
+        <input type="text" id="racket-name" name="name" required maxlength="80" placeholder="e.g. Pure Aero 98 #1 (Match)" autofocus>
+      </div>
+
+      <div class="field-row-2">
+        <div class="field">
+          <label for="racket-brand">Brand <span aria-hidden="true">*</span></label>
+          <input type="text" id="racket-brand" name="brand" required maxlength="50" placeholder="e.g. Babolat">
+        </div>
+        <div class="field">
+          <label for="racket-model">Model <span aria-hidden="true">*</span></label>
+          <input type="text" id="racket-model" name="model" required maxlength="80" placeholder="e.g. Pure Aero 98">
+        </div>
+      </div>
+
+      <div class="field-row-3">
+        <div class="field">
+          <label for="racket-head-size">Head Size (in²) <span aria-hidden="true">*</span></label>
+          <input type="number" id="racket-head-size" name="head_size_sqin" required min="60" max="140" step="0.5" value="98" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="racket-mains">Mains <span aria-hidden="true">*</span></label>
+          <input type="number" id="racket-mains" name="mains_count" required min="12" max="24" step="1" value="16" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label for="racket-crosses">Crosses <span aria-hidden="true">*</span></label>
+          <input type="number" id="racket-crosses" name="crosses_count" required min="12" max="26" step="1" value="19" inputmode="numeric">
+        </div>
+      </div>
+
+      <fieldset class="dialog-fieldset">
+        <legend>Current String Setup</legend>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="racket-main-string">Main String</label>
+            <select id="racket-main-string" name="current_main_string_id"></select>
+          </div>
+          <div class="field">
+            <label for="racket-cross-string">Cross String</label>
+            <select id="racket-cross-string" name="current_cross_string_id"></select>
+          </div>
+        </div>
+        <div class="field-row-3">
+          <div class="field">
+            <label for="racket-target-tension">Target Pull (lbs)</label>
+            <input type="number" id="racket-target-tension" name="target_tension_lbs" min="20" max="85" step="0.5" placeholder="52" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="racket-strung-at">Date Strung</label>
+            <input type="date" id="racket-strung-at" name="strung_at">
+          </div>
+          <div class="field">
+            <label for="racket-calibration">Calib. Factor</label>
+            <input type="number" id="racket-calibration" name="calibration_factor" min="0.5" max="2.0" step="0.01" value="1.00" inputmode="decimal">
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="racket-notes">Notes</label>
+        <textarea id="racket-notes" name="notes" rows="2" maxlength="300" placeholder="Lead tape, grip size, swingweight notes..."></textarea>
+      </div>
+
+      <p id="racket-form-error" class="form-error" role="alert" hidden></p>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog="racket-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btn-submit-racket">Save Racket</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Log Restring Dialog -->
+  <dialog id="restring-dialog" class="modal-dialog" closedby="any" aria-labelledby="restring-dialog-title">
+    <div class="dialog-header">
+      <h1 id="restring-dialog-title">Log Fresh Restring</h1>
+      <button type="button" class="icon-close" data-close-dialog="restring-dialog" aria-label="Close dialog">&times;</button>
+    </div>
+    <form id="restring-form" method="POST" action="/api/rackets" novalidate>
+      <input type="hidden" id="restring-racket-id" name="racket_id">
+      <p class="dialog-lead" id="restring-racket-label">Update active string setup and start a new tension tracking cycle.</p>
+
+      <div class="field">
+        <label for="restring-main-string">Main String <span aria-hidden="true">*</span></label>
+        <select id="restring-main-string" name="current_main_string_id" required autofocus></select>
+      </div>
+      <div class="field">
+        <label for="restring-cross-string">Cross String <span aria-hidden="true">*</span></label>
+        <select id="restring-cross-string" name="current_cross_string_id" required></select>
+      </div>
+      <div class="field-row-2">
+        <div class="field">
+          <label for="restring-target">Reference Pull Tension (lbs)</label>
+          <input type="number" id="restring-target" name="target_tension_lbs" min="20" max="85" step="0.5" placeholder="52" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="restring-date">Restring Date <span aria-hidden="true">*</span></label>
+          <input type="date" id="restring-date" name="strung_at" required>
+        </div>
+      </div>
+
+      <p id="restring-form-error" class="form-error" role="alert" hidden></p>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog="restring-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Restring</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add / Edit String Dialog -->
+  <dialog id="string-dialog" class="modal-dialog" closedby="any" aria-labelledby="string-dialog-title">
+    <div class="dialog-header">
+      <h1 id="string-dialog-title">Add String</h1>
+      <button type="button" class="icon-close" data-close-dialog="string-dialog" aria-label="Close dialog">&times;</button>
+    </div>
+    <form id="string-form" method="POST" action="/api/strings" novalidate>
+      <input type="hidden" id="string-id" name="id">
+
+      <div class="field-row-2">
+        <div class="field">
+          <label for="string-brand">Brand <span aria-hidden="true">*</span></label>
+          <input type="text" id="string-brand" name="brand" required maxlength="60" placeholder="e.g. Luxilon" autofocus>
+        </div>
+        <div class="field">
+          <label for="string-model">Model <span aria-hidden="true">*</span></label>
+          <input type="text" id="string-model" name="model" required maxlength="80" placeholder="e.g. ALU Power 125">
+        </div>
+      </div>
+
+      <div class="field-row-3">
+        <div class="field">
+          <label for="string-material">Material <span aria-hidden="true">*</span></label>
+          <select id="string-material" name="material" required>
+            <option value="Polyester">Polyester</option>
+            <option value="Multifilament">Multifilament</option>
+            <option value="Natural Gut">Natural Gut</option>
+            <option value="Synthetic Gut">Synthetic Gut</option>
+            <option value="Kevlar/Aramid">Kevlar/Aramid</option>
+            <option value="Zyex">Zyex</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="string-gauge-mm">Gauge (mm) <span aria-hidden="true">*</span></label>
+          <input type="number" id="string-gauge-mm" name="gauge_mm" required min="0.80" max="2.00" step="0.01" value="1.25" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="string-gauge-label">Gauge Label</label>
+          <input type="text" id="string-gauge-label" name="gauge_label" maxlength="10" placeholder="e.g. 16L / 17">
+        </div>
+      </div>
+
+      <div class="field-row-2">
+        <div class="field">
+          <label for="string-density">Material Density (g/cm³) <span aria-hidden="true">*</span></label>
+          <input type="number" id="string-density" name="density_g_cm3" required min="0.50" max="3.00" step="0.01" value="1.38" inputmode="decimal" aria-describedby="density-hint">
+          <span id="density-hint" class="hint">Poly ~1.38, Gut ~1.30, Multi/Nylon ~1.14</span>
+        </div>
+        <div class="field">
+          <label for="string-linear-density">Linear Mass (g/m) <span aria-hidden="true">*</span></label>
+          <input type="number" id="string-linear-density" name="linear_density_g_m" required min="0.40" max="6.00" step="0.001" value="1.693" inputmode="decimal" aria-describedby="linear-hint">
+          <span id="linear-hint" class="hint">Auto-computed from gauge &amp; density, or weigh 1 m.</span>
+        </div>
+      </div>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="string-manual-linear" name="manual_linear">
+        <label for="string-manual-linear">Override linear mass density manually (custom weighed value)</label>
+      </div>
+
+      <div class="field">
+        <label for="string-notes">Notes</label>
+        <textarea id="string-notes" name="notes" rows="2" maxlength="300" placeholder="Shape, stiffness, tension maintenance notes..."></textarea>
+      </div>
+
+      <p id="string-form-error" class="form-error" role="alert" hidden></p>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog="string-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btn-submit-string">Save String</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Calibrate Racket Dialog -->
+  <dialog id="calibrate-dialog" class="modal-dialog" closedby="any" aria-labelledby="calibrate-dialog-title">
+    <div class="dialog-header">
+      <h1 id="calibrate-dialog-title">Calibrate Racket Factor</h1>
+      <button type="button" class="icon-close" data-close-dialog="calibrate-dialog" aria-label="Close dialog">&times;</button>
+    </div>
+    <form id="calibrate-form" method="POST" action="/api/rackets/calibrate" novalidate>
+      <p class="dialog-lead" id="calibrate-racket-desc">Align acoustic tension readings on this frame to a known freshly strung reference tension.</p>
+
+      <div class="field-row-2">
+        <div class="field">
+          <label for="calibrate-freq">Measured Frequency (Hz) <span aria-hidden="true">*</span></label>
+          <input type="number" id="calibrate-freq" name="frequency_hz" required min="150" max="1500" step="0.1" inputmode="decimal" autofocus>
+        </div>
+        <div class="field">
+          <label for="calibrate-known-lbs">Known Tension (lbs) <span aria-hidden="true">*</span></label>
+          <input type="number" id="calibrate-known-lbs" name="known_tension_lbs" required min="20" max="85" step="0.5" inputmode="decimal">
+        </div>
+      </div>
+
+      <p id="calibrate-preview" class="hint"></p>
+      <p id="calibrate-form-error" class="form-error" role="alert" hidden></p>
+
+      <div class="dialog-actions dialog-actions-split">
+        <button type="button" class="btn btn-secondary" id="btn-reset-calibration">Reset to 1.00×</button>
+        <div class="dialog-actions-right">
+          <button type="button" class="btn btn-secondary" data-close-dialog="calibrate-dialog">Cancel</button>
+          <button type="submit" class="btn btn-primary">Apply Calibration</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirm Delete Dialog -->
+  <dialog id="confirm-dialog" class="modal-dialog modal-dialog-sm" closedby="closerequest" aria-labelledby="confirm-dialog-title">
+    <h1 id="confirm-dialog-title">Confirm deletion</h1>
+    <p id="confirm-dialog-message" class="dialog-lead"></p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="cancel" class="btn btn-secondary" autofocus>Cancel</button>
+      <button type="submit" value="confirm" class="btn btn-danger">Delete</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
