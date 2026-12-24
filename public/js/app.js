@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { DEFAULT_GOOGLE_CLIENT_ID } from './config.js';
+import { RACKET_CATALOG } from './catalog.js';
 import {
   t,
   translateMaterial,
@@ -726,11 +727,35 @@ function openConfirmDialog(title, message) {
   });
 }
 
+function populateRacketPresetDropdown() {
+  const sel = $('#racket-preset');
+  if (!sel) return;
+  const groups = new Map();
+  RACKET_CATALOG.forEach((item, index) => {
+    if (!groups.has(item.brand)) groups.set(item.brand, []);
+    groups.get(item.brand).push({ item, index });
+  });
+
+  const parts = [`<option value="">${escapeHtml(t('presetPlaceholder'))}</option>`];
+  for (const [brand, entries] of groups.entries()) {
+    parts.push(`<optgroup label="${escapeHtml(brand)}">`);
+    for (const { item, index } of entries) {
+      const label = `${item.brand} ${item.model} (${item.head_size_sqin} in², ${item.mains_count}×${item.crosses_count})`;
+      parts.push(`<option value="${index}">${escapeHtml(label)}</option>`);
+    }
+    parts.push('</optgroup>');
+  }
+  sel.innerHTML = parts.join('');
+}
+
 function openRacketDialog(racket = null) {
   const dialog = $('#racket-dialog');
   const form = $('#racket-form');
   form.reset();
   $('#racket-form-error').hidden = true;
+  populateRacketPresetDropdown();
+  $('#racket-name').dataset.autoFilled = '';
+  $('#racket-notes').dataset.autoFilled = '';
 
   $('#racket-main-string').innerHTML = `<option value="">— ${escapeHtml(t('unassigned'))} —</option>${buildStringOptionsHtml(racket?.current_main_string_id, false)}`;
   $('#racket-cross-string').innerHTML = `<option value="">${escapeHtml(t('sameAsMain'))}</option>${buildStringOptionsHtml(racket?.current_cross_string_id, false)}`;
@@ -744,6 +769,7 @@ function openRacketDialog(racket = null) {
     $('#racket-head-size').value = String(racket.head_size_sqin);
     $('#racket-mains').value = String(racket.mains_count);
     $('#racket-crosses').value = String(racket.crosses_count);
+    $('#racket-aspect-ratio').value = String(racket.aspect_ratio ?? 1.33);
     $('#racket-main-string').value = racket.current_main_string_id ? String(racket.current_main_string_id) : '';
     $('#racket-cross-string').value = racket.current_cross_string_id ? String(racket.current_cross_string_id) : '';
     $('#racket-target-tension').value = racket.target_tension_lbs != null ? String(racket.target_tension_lbs) : '';
@@ -756,6 +782,7 @@ function openRacketDialog(racket = null) {
     $('#racket-head-size').value = '98';
     $('#racket-mains').value = '16';
     $('#racket-crosses').value = '19';
+    $('#racket-aspect-ratio').value = '1.33';
     $('#racket-calibration').value = DEFAULT_CALIBRATION_FACTOR.toFixed(2);
     $('#racket-strung-at').value = todayIsoDate();
     if (state.strings[0]) {
@@ -1172,20 +1199,31 @@ function wireEvents() {
     }
   });
 
-  // Racket preset selector
+  // Racket preset selector (60+ Tennis Warehouse 2023–2026 models with model years)
   $('#racket-preset').addEventListener('change', (e) => {
     const val = e.target.value;
-    if (!val) return;
-    const [brand, model, head, mains, crosses] = val.split('|');
-    if (!$('#racket-name').value.trim()) {
-      $('#racket-name').value = `${brand} ${model}`;
+    if (val === '') return;
+    const item = RACKET_CATALOG[Number(val)];
+    if (!item) return;
+    const nameEl = $('#racket-name');
+    if (!nameEl.value.trim() || nameEl.dataset.autoFilled === '1') {
+      nameEl.value = `${item.brand} ${item.model}`;
+      nameEl.dataset.autoFilled = '1';
     }
-    $('#racket-brand').value = brand;
-    $('#racket-model').value = model;
-    $('#racket-head-size').value = head;
-    $('#racket-mains').value = mains;
-    $('#racket-crosses').value = crosses;
+    $('#racket-brand').value = item.brand;
+    $('#racket-model').value = item.model;
+    $('#racket-head-size').value = String(item.head_size_sqin);
+    $('#racket-mains').value = String(item.mains_count);
+    $('#racket-crosses').value = String(item.crosses_count);
+    $('#racket-aspect-ratio').value = String(item.aspect_ratio ?? 1.33);
+    const notesEl = $('#racket-notes');
+    if (!notesEl.value.trim() || notesEl.dataset.autoFilled === '1') {
+      notesEl.value = item.notes || '';
+      notesEl.dataset.autoFilled = '1';
+    }
   });
+  $('#racket-name').addEventListener('input', (e) => { e.target.dataset.autoFilled = ''; });
+  $('#racket-notes').addEventListener('input', (e) => { e.target.dataset.autoFilled = ''; });
 
   // Racket form submit
   $('#racket-form').addEventListener('submit', async (e) => {
@@ -1203,6 +1241,7 @@ function wireEvents() {
       head_size_sqin: Number($('#racket-head-size').value),
       mains_count: Number($('#racket-mains').value),
       crosses_count: Number($('#racket-crosses').value),
+      aspect_ratio: Number($('#racket-aspect-ratio').value || 1.33),
       current_main_string_id: mainStrId ? Number(mainStrId) : null,
       current_cross_string_id: crossStrId ? Number(crossStrId) : (mainStrId ? Number(mainStrId) : null),
       target_tension_lbs: $('#racket-target-tension').value !== '' ? Number($('#racket-target-tension').value) : null,

@@ -183,6 +183,7 @@ test('serves HTML, CSS, and all ES module frontend assets including shared physi
       ['/js/physics.js', 'application/javascript'],
       ['/js/config.js', 'application/javascript'],
       ['/js/store.js', 'application/javascript'],
+      ['/js/catalog.js', 'application/javascript'],
       ['/js/gdrive.js', 'application/javascript'],
       ['/js/i18n.js', 'application/javascript'],
     ];

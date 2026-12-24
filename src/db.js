@@ -10,6 +10,7 @@ import {
   calculateExpectedFrequency,
   calculateFrequencyStats,
 } from './physics.js';
+import { STRING_CATALOG } from '../public/js/catalog.js';
 
 const DEFAULT_DB_PATH = path.resolve(process.cwd(), 'data', 'tension.db');
 
@@ -141,39 +142,38 @@ export class TensionDatabase {
     }
   }
 
+  syncStringCatalog() {
+    const existing = new Set(
+      this.db.prepare('SELECT brand, model FROM strings').all()
+        .map((s) => `${s.brand.trim().toLowerCase()}|${s.model.trim().toLowerCase()}`)
+    );
+    let added = 0;
+    for (const s of STRING_CATALOG) {
+      const key = `${s.brand.trim().toLowerCase()}|${s.model.trim().toLowerCase()}`;
+      if (!existing.has(key)) {
+        this.createString(s);
+        existing.add(key);
+        added++;
+      }
+    }
+    return added;
+  }
+
   seedIfEmpty() {
     const stringCount = this.db.prepare('SELECT COUNT(*) AS count FROM strings').get().count;
     const racketCount = this.db.prepare('SELECT COUNT(*) AS count FROM rackets').get().count;
     if (stringCount > 0 || racketCount > 0) return;
 
-    const initialStrings = [
-      { brand: 'Luxilon', model: 'ALU Power 125', material: 'Polyester', gauge_mm: 1.25, gauge_label: '16L', density_g_cm3: 1.38, notes: 'Crisp co-poly tour benchmark' },
-      { brand: 'Babolat', model: 'RPM Blast 125', material: 'Polyester', gauge_mm: 1.25, gauge_label: '17', density_g_cm3: 1.38, notes: 'Octagonal spin-oriented co-poly' },
-      { brand: 'Solinco', model: 'Hyper-G 125', material: 'Polyester', gauge_mm: 1.25, gauge_label: '16L', density_g_cm3: 1.37, notes: 'Square-shaped medium-firm co-poly' },
-      { brand: 'Solinco', model: 'Hyper-G 120', material: 'Polyester', gauge_mm: 1.20, gauge_label: '17', density_g_cm3: 1.37, notes: 'Square-shaped spin co-poly, 17 gauge (1.20mm)' },
-      { brand: 'Tennis Warehouse', model: 'M1 Multi 16', material: 'Multifilament', gauge_mm: 1.30, gauge_label: '16', density_g_cm3: 1.14, notes: '1,000+ microfiber plush arm-friendly multifilament (16g)' },
-      { brand: 'Tennis Warehouse', model: 'M1 Multi 17', material: 'Multifilament', gauge_mm: 1.25, gauge_label: '17', density_g_cm3: 1.14, notes: '1,000+ microfiber plush arm-friendly multifilament (17g)' },
-      { brand: 'Yonex', model: 'Poly Tour Pro 125', material: 'Polyester', gauge_mm: 1.25, gauge_label: '16L', density_g_cm3: 1.38, notes: 'Soft round co-poly with good tension stability' },
-      { brand: 'Head', model: 'Lynx Tour 125', material: 'Polyester', gauge_mm: 1.25, gauge_label: '17', density_g_cm3: 1.38, notes: '6-edge co-poly for control and spin' },
-      { brand: 'Tecnifibre', model: 'Razor Soft 125', material: 'Polyester', gauge_mm: 1.25, gauge_label: '17', density_g_cm3: 1.36, notes: 'Polyurethane-infused comfort poly' },
-      { brand: 'Solinco', model: 'Confidential 120', material: 'Polyester', gauge_mm: 1.20, gauge_label: '17', density_g_cm3: 1.38, notes: 'Thinner gauge crisp control poly' },
-      { brand: 'Luxilon', model: '4G 125', material: 'Polyester', gauge_mm: 1.25, gauge_label: '16L', density_g_cm3: 1.39, notes: 'High tension maintenance tour poly' },
-      { brand: 'Babolat', model: 'VS Touch 130', material: 'Natural Gut', gauge_mm: 1.30, gauge_label: '16', density_g_cm3: 1.30, notes: 'Premium natural gut for power, feel, and tension retention' },
-      { brand: 'Tecnifibre', model: 'NRG2 132', material: 'Multifilament', gauge_mm: 1.32, gauge_label: '16', density_g_cm3: 1.14, notes: 'Plush power multifilament' },
-      { brand: 'Wilson', model: 'NXT 130', material: 'Multifilament', gauge_mm: 1.30, gauge_label: '16', density_g_cm3: 1.14, notes: 'Arm-friendly comfort multifilament' },
-      { brand: 'Prince', model: 'Synthetic Gut w/ Duraflex 130', material: 'Synthetic Gut', gauge_mm: 1.30, gauge_label: '16', density_g_cm3: 1.14, notes: 'All-around nylon solid core synthetic gut' },
-    ];
-
     const stringIds = {};
-    for (const s of initialStrings) {
+    for (const s of STRING_CATALOG) {
       const created = this.createString(s);
       stringIds[`${s.brand} ${s.model}`] = created.id;
     }
 
     const r1 = this.createRacket({
-      name: 'Pure Aero 98 #1',
+      name: 'Pure Aero 98 (2026)',
       brand: 'Babolat',
-      model: 'Pure Aero 98',
+      model: 'Pure Aero 98 (2026)',
       head_size_sqin: 98,
       mains_count: 16,
       crosses_count: 20,
@@ -183,13 +183,13 @@ export class TensionDatabase {
       current_cross_string_id: stringIds['Babolat RPM Blast 125'],
       target_tension_lbs: 52,
       strung_at: '2026-12-06',
-      notes: 'Primary match frame, 3g lead at 12 o\'clock',
+      notes: '2026 Gen — 98 in², 16x20, spin-control tour frame',
     });
 
     const r2 = this.createRacket({
-      name: 'Blade 98 v9 (Hybrid)',
+      name: 'Blade 98 v9 (2024) Hybrid',
       brand: 'Wilson',
-      model: 'Blade 98 16x19 v9',
+      model: 'Blade 98 16x19 v9 (2024)',
       head_size_sqin: 98,
       mains_count: 16,
       crosses_count: 19,
@@ -199,55 +199,103 @@ export class TensionDatabase {
       current_cross_string_id: stringIds['Luxilon ALU Power 125'],
       target_tension_lbs: 54,
       strung_at: '2026-12-09',
-      notes: 'Gut mains / ALU Power crosses hybrid setup',
+      notes: '2024 Gen (v9) — Gut mains / ALU Power crosses hybrid setup',
     });
 
     const r3 = this.createRacket({
-      name: 'EZONE 100 Practice',
+      name: 'EZONE 100 (2025)',
       brand: 'Yonex',
       model: 'EZONE 100 (2025)',
       head_size_sqin: 100,
       mains_count: 16,
       crosses_count: 19,
-      aspect_ratio: 1.32,
+      aspect_ratio: 1.31,
       calibration_factor: DEFAULT_CALIBRATION_FACTOR,
       current_main_string_id: stringIds['Yonex Poly Tour Pro 125'],
       current_cross_string_id: stringIds['Yonex Poly Tour Pro 125'],
       target_tension_lbs: 50,
       strung_at: '2026-12-14',
-      notes: 'Practice and doubles frame',
+      notes: '2025 Gen (8th Gen) — 100 in², 16x19, 2G-Namd Speed / Minolon',
     });
 
     this.createRacket({
-      name: 'Head Speed MP 2026',
+      name: 'Head Speed MP (2026)',
       brand: 'Head',
-      model: 'Speed MP 2026',
+      model: 'Speed MP (2026)',
       head_size_sqin: 100,
       mains_count: 16,
       crosses_count: 19,
       aspect_ratio: 1.33,
       calibration_factor: DEFAULT_CALIBRATION_FACTOR,
-      current_main_string_id: stringIds['Head Lynx Tour 125'],
-      current_cross_string_id: stringIds['Head Lynx Tour 125'],
+      current_main_string_id: stringIds['Solinco Hyper-G 120'],
+      current_cross_string_id: stringIds['Solinco Hyper-G 120'],
       target_tension_lbs: 52,
       strung_at: '2026-12-18',
-      notes: '300g unstrung, 23mm beam, Hy-Bor / Auxetic 2.0',
+      notes: '2026 Gen — 100 in², 16x19, 300g unstrung, 23mm beam, Hy-Bor / Auxetic 2.0',
     });
 
     this.createRacket({
-      name: 'Head Radical Team 700 2023',
+      name: 'Head Radical Team 700 (2023)',
       brand: 'Head',
-      model: 'Radical Team 700 2023',
+      model: 'Radical Team 700 (2023)',
       head_size_sqin: 102,
       mains_count: 16,
       crosses_count: 19,
       aspect_ratio: 1.32,
       calibration_factor: DEFAULT_CALIBRATION_FACTOR,
-      current_main_string_id: stringIds['Head Lynx Tour 125'],
-      current_cross_string_id: stringIds['Head Lynx Tour 125'],
+      current_main_string_id: stringIds['Tennis Warehouse M1 Multi 16'],
+      current_cross_string_id: stringIds['Tennis Warehouse M1 Multi 16'],
       target_tension_lbs: 50,
       strung_at: '2026-12-18',
-      notes: 'CPI 700, 280g unstrung, 22/25/23mm beam, Auxetic',
+      notes: '2023 Gen — CPI 700, 102 in², 16x19, 280g unstrung, 22/25/23mm beam, Auxetic',
+    });
+
+    this.createRacket({
+      name: 'Pure Drive 100 (2025)',
+      brand: 'Babolat',
+      model: 'Pure Drive 100 (2025)',
+      head_size_sqin: 100,
+      mains_count: 16,
+      crosses_count: 19,
+      aspect_ratio: 1.32,
+      calibration_factor: DEFAULT_CALIBRATION_FACTOR,
+      current_main_string_id: stringIds['Solinco Mach-10 125'],
+      current_cross_string_id: stringIds['Solinco Mach-10 125'],
+      target_tension_lbs: 52,
+      strung_at: '2026-12-18',
+      notes: '2025 Gen (11th Gen) — 100 in², 16x19, NF2-Tech 2.0 power frame',
+    });
+
+    this.createRacket({
+      name: 'TFight 305S (2025)',
+      brand: 'Tecnifibre',
+      model: 'TFight 305S (2025)',
+      head_size_sqin: 98,
+      mains_count: 18,
+      crosses_count: 19,
+      aspect_ratio: 1.33,
+      calibration_factor: DEFAULT_CALIBRATION_FACTOR,
+      current_main_string_id: stringIds['Tecnifibre Razor Soft 125'],
+      current_cross_string_id: stringIds['Tecnifibre Razor Soft 125'],
+      target_tension_lbs: 51,
+      strung_at: '2026-12-18',
+      notes: '2025 Gen — 98 in², 18x19, 305g unstrung, RS Section + ISOFlex',
+    });
+
+    this.createRacket({
+      name: 'VCORE 98 (2026)',
+      brand: 'Yonex',
+      model: 'VCORE 98 (2026)',
+      head_size_sqin: 98,
+      mains_count: 16,
+      crosses_count: 19,
+      aspect_ratio: 1.32,
+      calibration_factor: DEFAULT_CALIBRATION_FACTOR,
+      current_main_string_id: stringIds['Yonex Poly Tour Rev 125'],
+      current_cross_string_id: stringIds['Yonex Poly Tour Rev 125'],
+      target_tension_lbs: 51,
+      strung_at: '2026-12-18',
+      notes: '2026 Gen (8th Gen) — 98 in², 16x19, 305g unstrung, Isometric spin frame',
     });
 
     // Seed realistic tension decay curves using the physics model

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BrowserStore } from '../public/js/store.js';
 import { parseDriveFolderId } from '../public/js/gdrive.js';
+import { RACKET_CATALOG, STRING_CATALOG } from '../public/js/catalog.js';
 import {
   SUPPORTED_LANGUAGES,
   TRANSLATIONS,
@@ -27,11 +28,12 @@ test('BrowserStore seeds defaults, supports full CRUD, std/SNR tracking, snapsho
   const strings = store.listStrings();
   const rackets = store.listRackets();
   assert.ok(strings.some((s) => s.brand === 'Solinco' && s.model === 'Hyper-G 120'));
+  assert.ok(strings.some((s) => s.brand === 'Solinco' && s.model === 'Mach-10 125'));
   assert.ok(strings.some((s) => s.brand === 'Tennis Warehouse' && s.model === 'M1 Multi 16'));
-  assert.ok(rackets.some((r) => r.name === 'Head Speed MP 2026'));
-  assert.ok(rackets.some((r) => r.name === 'Head Radical Team 700 2023'));
+  assert.ok(rackets.some((r) => r.name === 'Head Speed MP (2026)'));
+  assert.ok(rackets.some((r) => r.name === 'Head Radical Team 700 (2023)'));
 
-  const targetRacket = rackets.find((r) => r.name === 'Head Speed MP 2026');
+  const targetRacket = rackets.find((r) => r.name === 'Head Speed MP (2026)');
   assert.equal(targetRacket.calibration_factor, 1.04);
   const m = store.createMeasurement({
     racket_id: targetRacket.id,
@@ -108,4 +110,14 @@ test('i18n supports all 10 requested languages with complete translation keys an
   assert.equal(t('navMeasure'), 'मापें');
 
   setLanguage('en');
+});
+
+test('Tennis Warehouse catalog has 60+ recent rackets with model years and 50+ strings', () => {
+  assert.ok(RACKET_CATALOG.length >= 60, `Expected >= 60 rackets, got ${RACKET_CATALOG.length}`);
+  assert.ok(STRING_CATALOG.length >= 50, `Expected >= 50 strings, got ${STRING_CATALOG.length}`);
+  for (const r of RACKET_CATALOG) {
+    assert.ok(r.year >= 2023 && r.year <= 2026, `Invalid year for ${r.brand} ${r.model}`);
+    assert.ok(r.notes.includes(String(r.year)), `Expected year ${r.year} in notes for ${r.brand} ${r.model}`);
+    assert.ok(r.head_size_sqin >= 90 && r.head_size_sqin <= 115);
+  }
 });
