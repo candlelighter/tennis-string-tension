@@ -112,12 +112,17 @@ test('i18n supports all 10 requested languages with complete translation keys an
   setLanguage('en');
 });
 
-test('Tennis Warehouse catalog has 60+ recent rackets with model years and 50+ strings', () => {
+test('Tennis Warehouse catalog has 60+ rackets with model years and 50+ strings', () => {
   assert.ok(RACKET_CATALOG.length >= 60, `Expected >= 60 rackets, got ${RACKET_CATALOG.length}`);
   assert.ok(STRING_CATALOG.length >= 50, `Expected >= 50 strings, got ${STRING_CATALOG.length}`);
   for (const r of RACKET_CATALOG) {
-    assert.ok(r.year >= 2023 && r.year <= 2026, `Invalid year for ${r.brand} ${r.model}`);
+    assert.ok(r.year >= 1995 && r.year <= 2026, `Invalid year for ${r.brand} ${r.model}`);
     assert.ok(r.notes.includes(String(r.year)), `Expected year ${r.year} in notes for ${r.brand} ${r.model}`);
     assert.ok(r.head_size_sqin >= 90 && r.head_size_sqin <= 115);
   }
+  const pk5g = RACKET_CATALOG.find((r) => r.brand === 'ProKennex' && r.model.includes('5G'));
+  assert.ok(pk5g, 'Expected ProKennex Kinetic Pro 5G Classic in catalog');
+  assert.equal(pk5g.head_size_sqin, 100);
+  assert.equal(pk5g.mains_count, 16);
+  assert.equal(pk5g.crosses_count, 20);
 });

@@ -163,4 +163,7 @@ export const RACKET_CATALOG = [
   { brand: 'Prince', model: 'Phantom 100X 305g (2024)', year: 2024, head_size_sqin: 100, mains_count: 16, crosses_count: 18, aspect_ratio: 1.33, notes: '2024 Gen — 100 in², 16x18, 305g unstrung, ultra-thin plush beam' },
   { brand: 'Prince', model: 'Phantom 100P (2024)', year: 2024, head_size_sqin: 100, mains_count: 16, crosses_count: 18, aspect_ratio: 1.33, notes: '2024 Gen — 100 in², 16x18, 310g unstrung, TeXtreme + Zylon' },
   { brand: 'Prince', model: 'Phantom 107G (2024)', year: 2024, head_size_sqin: 107, mains_count: 16, crosses_count: 19, aspect_ratio: 1.31, notes: '2024 Gen — 107 in², 16x19, classic crossbar oversize control frame' },
+
+  // ==================== PROKENNEX ====================
+  { brand: 'ProKennex', model: 'Kinetic Pro 5G Classic', year: 1999, head_size_sqin: 100, mains_count: 16, crosses_count: 20, aspect_ratio: 1.33, notes: 'Classic Heritage (1999+) — 100 in², 16x20, 315g unstrung (332g strung), 22mm beam, RA 65, Kinetic System arm-friendly frame' },
 ];
