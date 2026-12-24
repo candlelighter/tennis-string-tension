@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_CALIBRATION_FACTOR,
   calculateLinearDensity,
   calculateTensionFromFrequency,
   calculateExpectedFrequency,
@@ -54,7 +55,8 @@ test('hybrid stringbed with heavier mains yields higher tension at same frequenc
   assert.ok(hybridGut.tensionLbs > fullPoly.tensionLbs);
 });
 
-test('calibration factor scales reading to known reference tension', () => {
+test('default calibrationFactor is 1.04 and calibration factor scales reading to known reference tension', () => {
+  assert.equal(DEFAULT_CALIBRATION_FACTOR, 1.04);
   const setup = {
     headSizeSqIn: 100,
     mainsCount: 16,
@@ -62,6 +64,9 @@ test('calibration factor scales reading to known reference tension', () => {
     mainLinearDensityGM: 1.693,
     crossLinearDensityGM: 1.693,
   };
+  const defaultCalc = calculateTensionFromFrequency({ ...setup, frequencyHz: 600 });
+  assert.ok(Math.abs(defaultCalc.tensionLbs / defaultCalc.uncalibratedLbs - 1.04) < 0.002);
+
   const factor = calculateCalibrationFactor({ ...setup, frequencyHz: 600, knownTensionLbs: 52 });
   const calibrated = calculateTensionFromFrequency({ ...setup, frequencyHz: 600, calibrationFactor: factor });
   assert.ok(Math.abs(calibrated.tensionLbs - 52) < 0.05);

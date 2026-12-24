@@ -32,6 +32,7 @@ test('BrowserStore seeds defaults, supports full CRUD, std/SNR tracking, snapsho
   assert.ok(rackets.some((r) => r.name === 'Head Radical Team 700 2023'));
 
   const targetRacket = rackets.find((r) => r.name === 'Head Speed MP 2026');
+  assert.equal(targetRacket.calibration_factor, 1.04);
   const m = store.createMeasurement({
     racket_id: targetRacket.id,
     main_string_id: targetRacket.current_main_string_id,

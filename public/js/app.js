@@ -9,6 +9,7 @@ import {
 } from './i18n.js';
 import {
   MATERIAL_DENSITIES,
+  DEFAULT_CALIBRATION_FACTOR,
   calculateLinearDensity,
   calculateTensionFromFrequency,
   calculateExpectedFrequency,
@@ -639,7 +640,7 @@ function renderRacketsView() {
           <span class="chip">${r.head_size_sqin} in²</span>
           <span class="chip">${r.mains_count}×${r.crosses_count}</span>
           ${isHybrid ? `<span class="chip chip-hybrid">${escapeHtml(t('chipHybrid'))}</span>` : ''}
-          ${r.calibration_factor !== 1 ? `<span class="chip">${escapeHtml(t('specCalib'))} ${r.calibration_factor.toFixed(2)}×</span>` : ''}
+          ${Math.abs(r.calibration_factor - DEFAULT_CALIBRATION_FACTOR) > 0.001 ? `<span class="chip">${escapeHtml(t('specCalib'))} ${r.calibration_factor.toFixed(2)}×</span>` : ''}
         </div>
 
         <div class="racket-telemetry">
@@ -747,7 +748,7 @@ function openRacketDialog(racket = null) {
     $('#racket-cross-string').value = racket.current_cross_string_id ? String(racket.current_cross_string_id) : '';
     $('#racket-target-tension').value = racket.target_tension_lbs != null ? String(racket.target_tension_lbs) : '';
     $('#racket-strung-at').value = racket.strung_at || '';
-    $('#racket-calibration').value = String(racket.calibration_factor ?? 1.0);
+    $('#racket-calibration').value = String(racket.calibration_factor ?? DEFAULT_CALIBRATION_FACTOR);
     $('#racket-notes').value = racket.notes || '';
   } else {
     $('#racket-dialog-title').textContent = t('dlgAddRacket');
@@ -755,7 +756,7 @@ function openRacketDialog(racket = null) {
     $('#racket-head-size').value = '98';
     $('#racket-mains').value = '16';
     $('#racket-crosses').value = '19';
-    $('#racket-calibration').value = '1.00';
+    $('#racket-calibration').value = DEFAULT_CALIBRATION_FACTOR.toFixed(2);
     $('#racket-strung-at').value = todayIsoDate();
     if (state.strings[0]) {
       $('#racket-main-string').value = String(state.strings[0].id);
@@ -1206,7 +1207,7 @@ function wireEvents() {
       current_cross_string_id: crossStrId ? Number(crossStrId) : (mainStrId ? Number(mainStrId) : null),
       target_tension_lbs: $('#racket-target-tension').value !== '' ? Number($('#racket-target-tension').value) : null,
       strung_at: $('#racket-strung-at').value || null,
-      calibration_factor: Number($('#racket-calibration').value || 1.0),
+      calibration_factor: Number($('#racket-calibration').value || DEFAULT_CALIBRATION_FACTOR),
       notes: $('#racket-notes').value.trim(),
     };
 
@@ -1362,10 +1363,10 @@ function wireEvents() {
     const ctx = getActivePhysicsContext();
     if (!ctx) return;
     try {
-      await api.updateRacket(ctx.racket.id, { calibration_factor: 1.0 });
+      await api.updateRacket(ctx.racket.id, { calibration_factor: DEFAULT_CALIBRATION_FACTOR });
       $('#calibrate-dialog').close();
       await refreshAllData();
-      showToast(`Reset calibration for ${ctx.racket.name} to 1.00×.`);
+      showToast(`Reset calibration for ${ctx.racket.name} to ${DEFAULT_CALIBRATION_FACTOR.toFixed(2)}×.`);
     } catch (err) {
       showToast(err.message, true);
     }

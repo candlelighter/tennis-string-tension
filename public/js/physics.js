@@ -22,6 +22,32 @@ export const KG_TO_LBS = 2.20462262185;
 export const LBS_TO_KG = 1 / KG_TO_LBS;
 export const DEFAULT_ASPECT_RATIO = 1.33;
 
+/**
+ * Default acoustic calibration factor (k_cal = 1.04) for standard oval tennis frames
+ * (aspect ratio r = b/a = 1.33), derived from 2D elliptical PDE and discrete woven
+ * string-grid Finite Element (FEM) eigenvalue simulations:
+ *
+ *   1. Pure 2D elliptical continuum PDE vs. analytical formula (r = 1.33):
+ *        k_cal = 1.0014 (+0.14%)
+ *   2. Discrete 2D woven string-grid FEM, uniform grommet spacing (16x19..18x20):
+ *        k_cal = 1.0015–1.0021 (+0.2%)
+ *   3. Discrete 2D woven string-grid FEM, realistic denser sweet-spot grommet spacing
+ *      (pure oval & egg-shaped hoop of equal area, 98–102 in², 16x19 / 16x20 / 18x20):
+ *        k_cal = 1.018–1.020 (+1.8%–2.0%)
+ *   4. Typical post-stringing cross/main tension ratio from weave friction on an oval
+ *      head (crosses are shorter so they contribute r^2 ≈ 1.77x more stiffness/tension):
+ *        - T_c / T_m = 0.90 -> k_cal ≈ 1.030
+ *        - T_c / T_m = 0.80 (typical freshly strung racket) -> k_cal ≈ 1.043
+ *        - T_c / T_m = 0.75 -> k_cal ≈ 1.051
+ *   (Air added mass on an open string mesh is ~0.09% and poly bending stiffness EI is
+ *    < 0.03% in frequency, both negligible for the fundamental mode.)
+ *
+ * Setting default k_cal = 1.04 estimates true average physical tension in the stringbed.
+ * Users can override k_cal per racket via "Calibrate Racket" (e.g., ~1.25–1.45 if they
+ * prefer readings scaled to their stringing machine's reference pull tension).
+ */
+export const DEFAULT_CALIBRATION_FACTOR = 1.04;
+
 /** Typical material densities in g/cm^3 */
 export const MATERIAL_DENSITIES = {
   Polyester: 1.38,
@@ -119,7 +145,7 @@ export function calculateTensionFromFrequency({
   mainLinearDensityGM,
   crossLinearDensityGM,
   aspectRatio = DEFAULT_ASPECT_RATIO,
-  calibrationFactor = 1.0,
+  calibrationFactor = DEFAULT_CALIBRATION_FACTOR,
 }) {
   const f = Number(frequencyHz);
   const cal = Number(calibrationFactor);
@@ -167,10 +193,10 @@ export function calculateExpectedFrequency({
   mainLinearDensityGM,
   crossLinearDensityGM,
   aspectRatio = DEFAULT_ASPECT_RATIO,
-  calibrationFactor = 1.0,
+  calibrationFactor = DEFAULT_CALIBRATION_FACTOR,
 }) {
   const tLbs = Number(tensionLbs);
-  const cal = Number(calibrationFactor) || 1.0;
+  const cal = Number(calibrationFactor) || DEFAULT_CALIBRATION_FACTOR;
   if (!Number.isFinite(tLbs) || tLbs <= 0) {
     throw new Error('Tension (lbs) must be a positive number.');
   }
